@@ -170,3 +170,55 @@ mod tests {
         assert!(header("boot", &h, 8192, 8192).is_err())
     }
 }
+
+pub fn ota(meta: &str, device: &str) -> Result<String, String> {
+    let mut fields = std::collections::HashMap::new();
+    for line in meta.lines() {
+        if let Some((k, v)) = line.split_once('=') {
+            if fields.insert(k.trim(), v.trim()).is_some() {
+                return Err("Duplicate OTA metadata".into());
+            }
+        }
+    }
+    if device.is_empty()
+        || !fields
+            .get("pre-device")
+            .is_some_and(|list| list.split('|').any(|x| x == device))
+    {
+        return Err("OTA device mismatch".into());
+    }
+    if !matches!(fields.get("ota-type").copied(), Some("AB" | "BLOCK"))
+        || [
+            "pre-build",
+            "pre-build-incremental",
+            "ota-downgrade",
+            "ota-wipe",
+            "spl-downgrade",
+        ]
+        .iter()
+        .any(|k| fields.contains_key(k))
+    {
+        return Err("Full OTA only. Incremental, wipe or downgrade packages rejected.".into());
+    }
+    fields
+        .get("post-build")
+        .filter(|s| !s.is_empty())
+        .map(|v| v.to_string())
+        .ok_or("Missing OTA build".into())
+}
+#[test]
+fn ota_guard() {
+    let ok = "pre-device=sky|alpha\nota-type=AB\npost-build=vendor/sky/test";
+    assert!(ota(ok, "sky").is_ok());
+    for bad in [
+        "pre-build=1",
+        "pre-device=sky",
+        "ota-wipe=yes",
+        "ota-downgrade=yes",
+        "pre-build-incremental=1",
+    ] {
+        assert!(ota(&format!("{ok}\n{bad}"), "sky").is_err())
+    }
+    assert!(ota(ok, "sk").is_err());
+    assert!(ota(ok, "").is_err())
+}

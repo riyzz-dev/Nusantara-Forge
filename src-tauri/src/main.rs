@@ -124,7 +124,28 @@ fn run(
         .stdout(Stdio::piped())
         .spawn()
         .map_err(err)?;
-    let stderr = read(child.stderr.take().unwrap());
+    let transfer = matches!(args.first().map(String::as_str), Some("flash" | "sideload"));
+    let stream = child.stderr.take().unwrap();
+    let stderr = if transfer {
+        let handle = app.clone();
+        thread::spawn(move || {
+            use std::io::BufRead;
+            let mut buffer = Vec::new();
+            for line in std::io::BufReader::new(stream)
+                .split(b'\n')
+                .map_while(Result::ok)
+            {
+                if buffer.len() < 1000000 {
+                    buffer.extend_from_slice(&line);
+                    buffer.push(10);
+                }
+                firmware::stage(&handle, &String::from_utf8_lossy(&line));
+            }
+            buffer
+        })
+    } else {
+        read(stream)
+    };
 
     let file = if let Some(path) = output {
         let stdout = child.stdout.take().unwrap();
@@ -145,10 +166,7 @@ fn run(
         if let Some(s) = child.try_wait().map_err(err)? {
             break s;
         }
-        if name != "scrcpy"
-            && !(name == "fastboot" && args.first().is_some_and(|a| a == "flash"))
-            && start.elapsed().as_secs() > limit
-        {
+        if name != "scrcpy" && !transfer && start.elapsed().as_secs() > limit {
             let _ = child.kill();
             let _ = child.wait();
             return Err("Timeout".into());
@@ -186,11 +204,14 @@ async fn execute(
 ) -> R {
     tauri::async_runtime::spawn_blocking(move || {
         let _active = update::ACTIVE.try_read().map_err(|_| "Updating")?;
+        if name == "adb" && args.first().is_some_and(|a| a == "sideload") {
+            return Err("Use Flash Center for OTA".into());
+        }
         let _lock = if name == "fastboot" {
             match args.first().map(String::as_str) {
                 Some("devices" | "reboot" | "reboot-bootloader") if args.len() == 1 => (),
                 Some("getvar") if args.len() == 2 && !args[1].starts_with('-') => (),
-                _ => return Err("Use Flash Image for partition writes".into()),
+                _ => return Err("Use Flash Center for partition writes".into()),
             }
             Some(port()?)
         } else {
@@ -387,6 +408,10 @@ fn main() {
             execute,
             fetch_tool,
             flash_image,
+            drivers::driver_action,
+            drivers::vendor_link,
+            firmware::firmware,
+            firmware::partitions,
             update::upgrade,
             update::forge_ready,
             update::official_release,
@@ -404,6 +429,8 @@ fn main() {
 }
 
 mod checks;
+mod drivers;
+mod firmware;
 static PORT: std::sync::Mutex<()> = std::sync::Mutex::new(());
 fn port() -> Result<std::sync::MutexGuard<'static, ()>, String> {
     PORT.try_lock()
@@ -476,22 +503,14 @@ fn inspect(
     let mut h = [0; 64];
     f.read_exact(&mut h).map_err(err)?;
     checks::header(&part, &h, length, capacity)?;
-    let mut hash = Sha256::new();
-    hash.update(h);
-    let mut buf = [0u8; 65536];
-    loop {
-        let n = f.read(&mut buf).map_err(err)?;
-        if n == 0 {
-            break;
-        }
-        hash.update(&buf[..n])
-    }
-    let sha = format!("{:x}", hash.finalize());
+    firmware::stage(&app, "SHA-256");
+    let sha = firmware::hash(&app, &mut f, length)?;
     let plan = json!({"serial":serial,"product":product,"target":target,"length":length,"capacity":capacity,"sha":sha,"path":path,"tool":tool(&app,"fastboot")?});
     if let Some(previous) = expected {
         if previous != plan || phrase != format!("FLASH {target}") {
             return Err("Plan changed. Check again.".into());
         }
+        firmware::stage(&app, "Fastboot flash");
         let result = fb(vec!["flash".into(), target, path.clone()])?;
         if result.contains("FAILED") || !result.contains("OKAY") {
             return Err(format!("Unconfirmed result · periksa log\n{result}"));

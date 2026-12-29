@@ -8,7 +8,7 @@ fn client() -> Res<reqwest::blocking::Client> {
         .https_only(true)
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(300))
-        .user_agent("NusantaraForge/0.2.2")
+        .user_agent("NusantaraForge/0.3.0")
         .build()
         .map_err(err)
 }
@@ -183,7 +183,11 @@ pub async fn official_release() -> R {
         if response.status().as_u16() == 404 {
             return Ok(String::new());
         }
-        let data: Value = response.error_for_status().map_err(err)?.json().map_err(err)?;
+        let data: Value = response
+            .error_for_status()
+            .map_err(err)?
+            .json()
+            .map_err(err)?;
         let tag = data["tag_name"].as_str().ok_or("Missing release tag")?;
         let value = tag.strip_prefix('v').unwrap_or(tag);
         version(value)?;
@@ -196,6 +200,7 @@ pub async fn official_release() -> R {
 pub fn open_releases() -> R {
     Command::new(Path::new(&std::env::var("SystemRoot").map_err(err)?).join("explorer.exe"))
         .arg("https://github.com/riyzz-dev/Nusantara-Forge/releases")
-        .spawn().map_err(err)?;
+        .spawn()
+        .map_err(err)?;
     Ok(String::new())
 }

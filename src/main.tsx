@@ -1,3 +1,12 @@
+import {
+  record,
+  History,
+  explain,
+  CopyLog,
+  AppsWindow,
+  Drivers,
+} from "./Tools";
+import { History as HistoryIcon } from "lucide-react";
 import { useUpdates } from "./Updates";
 import { CloudDownload } from "lucide-react";
 import { Flash } from "./Flash";
@@ -43,6 +52,8 @@ const icons = [
   HelpCircle,
   HardDrive,
   CloudDownload,
+  Usb,
+  HistoryIcon,
 ];
 const native = isTauri();
 const query = (name: string, serial: string, args: string[], output?: string) =>
@@ -82,8 +93,10 @@ function App() {
     "ADB & Fastboot",
     t("Unduhan", "Downloads"),
     t("Bantuan", "Help"),
-    "Flash Image",
+    "Flash Center",
     t("Pembaruan", "Updates"),
+    "Driver Manager",
+    t("Riwayat", "History"),
   ];
   const [page, go] = useState(0),
     [small, collapse] = useState(false),
@@ -122,6 +135,11 @@ function App() {
     try {
       msg((await fn()) || "✓");
     } catch (e) {
+      record(
+        device?.name || "Forge",
+        titles[page],
+        page === 4 ? "Terminal error" : String(e).split("\n")[0],
+      );
       msg(String(e));
     }
   }
@@ -170,6 +188,11 @@ function App() {
         }),
       )
     ).flat();
+    if (
+      document.querySelector(".blocking") ||
+      failures.some((s) => s.includes("Fastboot busy"))
+    )
+      return;
     warning(failures.join(" · "));
     list(rows);
     select((prev) =>
@@ -189,14 +212,17 @@ function App() {
     };
   }, []);
   useEffect(() => {
-    if (page !== 0 && page !== 5) return;
     const refresh = () => {
-      if (!document.hidden && document.hasFocus())
+      if (!document.hidden && !document.querySelector(".blocking"))
         void scan().catch((e) => warning(String(e)));
     };
     window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, [page]);
+    const id = window.setInterval(refresh, 5000);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
   useEffect(() => {
     let live = true;
     setInfo({});
@@ -204,6 +230,8 @@ function App() {
     setApps([]);
     samples([]);
     search("");
+    if (device)
+      record(device.name === sn ? "Android" : device.name, mode, device.state);
     if (fb)
       run(["getvar", "current-slot"])
         .then((slot) => live && setInfo({ slot }))
@@ -212,6 +240,21 @@ function App() {
       return () => {
         live = false;
       };
+    run([
+      "shell",
+      "uname -r; getconf _NPROCESSORS_ONLN; dumpsys SurfaceFlinger | grep -m 1 GLES",
+    ])
+      .then((raw) => {
+        if (!live) return;
+        const [kernel, cores, ...gpu] = raw.trim().split(/\r?\n/);
+        setInfo((old) => ({
+          ...old,
+          kernel,
+          cores: /^\d+$/.test(cores) ? cores : "",
+          gpu: gpu.join(" ").replace(/^GLES:\s*/, ""),
+        }));
+      })
+      .catch(() => {});
     run(["shell", "getprop"])
       .then((s) => {
         if (live)
@@ -286,7 +329,21 @@ function App() {
   const [fit, resize] = useState(localStorage.fit || "fit");
   const ready = (i: number) =>
     !!(i === 0 ? paths.adb && paths.fastboot : i === 1 ? paths.scrcpy : false);
-  function screen(virtual: boolean, record = false) {
+  const chip =
+    info["ro.soc.model"] ||
+    info["ro.board.platform"] ||
+    info["ro.hardware"] ||
+    "";
+  const vendor =
+    info["ro.soc.manufacturer"] ||
+    (/^mt[0-9]/i.test(chip)
+      ? "MediaTek"
+      : /^(qcom|msm|sdm|sm[0-9])/i.test(chip)
+        ? "Qualcomm"
+        : /^(ums|sc[0-9])/i.test(chip)
+          ? "Unisoc"
+          : "");
+  function screen(virtual: boolean, record = false, pkg = "") {
     task(async () => {
       if (!paths.scrcpy) {
         go(6);
@@ -297,19 +354,26 @@ function App() {
       const width = Math.floor(Math.min(w * 0.89, ((h - 98) * 16) / 9) * scale);
       const height = Math.floor(Math.min(h - 98, (w * 0.89 * 9) / 16) * scale);
       const args = [
-        ...(fit === "full"
-          ? ["--fullscreen"]
-          : fit === "fit"
-            ? [
-                "--window-width=" +
-                  Math.max(240, virtual ? width : Math.floor(width * 0.68)),
-                "--window-height=" +
-                  Math.max(
-                    180,
-                    virtual ? height : Math.floor((h - 98) * scale),
-                  ),
-              ]
-            : []),
+        ...(pkg
+          ? [
+              "--start-app=" + pkg,
+              "--window-title=Forge · " + pkg,
+              "--window-width=" + Math.round(width * 0.76),
+              "--window-height=" + Math.round(height * 0.76),
+            ]
+          : fit === "full"
+            ? ["--fullscreen"]
+            : fit === "fit"
+              ? [
+                  "--window-width=" +
+                    Math.max(240, virtual ? width : Math.floor(width * 0.68)),
+                  "--window-height=" +
+                    Math.max(
+                      180,
+                      virtual ? height : Math.floor((h - 98) * scale),
+                    ),
+                ]
+              : []),
         virtual
           ? "--new-display=" + (res || "1280x720")
           : "--window-title=Nusantara Forge",
@@ -444,7 +508,7 @@ function App() {
           <b>N</b>
           <strong>Nusantara Forge</strong>
         </div>
-        {[0, 1, 2, 3, 4, 5, 8, 6, 9, 7].map((i) => {
+        {[0, 1, 2, 3, 4, 5, 8, 10, 6, 11, 9, 7].map((i) => {
           const v = titles[i];
           const Icon = icons[i];
           return (
@@ -473,7 +537,7 @@ function App() {
         <footer>
           <b>R</b>
           <span>
-            Riyzz<small>v0.2.2 Alpha</small>
+            Riyzz<small>v0.3.0 Alpha</small>
           </span>
         </footer>
       </aside>
@@ -601,7 +665,7 @@ function App() {
                     </button>
                   ) : fb ? (
                     <button className="white" onClick={() => go(8)}>
-                      Flash Image <ArrowUpRight />
+                      Flash Center <ArrowUpRight />
                     </button>
                   ) : (
                     connect
@@ -639,6 +703,31 @@ function App() {
                   </section>
                 ))}
               </div>
+              {adb && (
+                <section className="specs">
+                  {[
+                    ["SoC", [vendor, chip].filter(Boolean).join(" ")],
+                    [
+                      "CPU",
+                      [
+                        info["ro.product.cpu.abi"],
+                        info.cores ? info.cores + " cores" : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · "),
+                    ],
+                    ["GPU", info.gpu],
+                    ["Kernel", info.kernel],
+                    ["ro.product.device", info["ro.product.device"]],
+                    ["Build", info["ro.build.display.id"]],
+                  ].map(([key, v]) => (
+                    <div key={key}>
+                      <small>{key}</small>
+                      {v || "—"}
+                    </div>
+                  ))}
+                </section>
+              )}
               <h3>{t("Akses cepat", "Quick actions")}</h3>
               <div className="row wrap">
                 <button disabled={!adb} onClick={shot}>
@@ -762,6 +851,12 @@ function App() {
                   PNG
                 </button>
               </div>
+              <AppsWindow
+                key={sn}
+                serial={adb ? sn : ""}
+                t={t}
+                launch={(pkg) => screen(true, false, pkg)}
+              />
             </>
           )}
           {page === 2 && (
@@ -1201,9 +1296,36 @@ function App() {
             </>
           )}
           {page === 9 && updates.content}
-          {page === 8 && <Flash key={selected} serial={fb ? sn : ""} t={t} />}
+          {page === 10 && (
+            <Drivers
+              model={[info["ro.product.manufacturer"], model].join(" ")}
+              t={t}
+            />
+          )}
+          {page === 11 && <History t={t} />}
+          {page === 8 && (
+            <Flash
+              key={selected + device?.state}
+              serial={fb ? sn : ""}
+              sideload={device?.state === "sideload" ? sn : ""}
+              t={t}
+            />
+          )}
           {page === 7 && (
             <section>
+              <h3>{t("Mulai dari sini", "Getting started")}</h3>
+              <p>
+                {t(
+                  "1. Buka Unduhan. Cek lokasi Platform Tools dan scrcpy. Pilih folder jika sudah punya. Unduh hanya yang belum tersedia.",
+                  "1. In Downloads, check Platform Tools and scrcpy paths. Select existing folders or download missing tools.",
+                )}
+              </p>
+              <p>
+                {t(
+                  "2. Hubungkan HP dengan kabel data dan pilih serial di atas. Forge memindai tiap 5 detik. Jika HP tidak muncul, buka Driver Manager, pilih perangkat USB lalu Cari driver. Periksa nama penerbit sebelum menyetujui izin Windows.",
+                  "2. Connect a data cable and select the serial above. Forge scans every 5 seconds. If missing, open Driver Manager, select your USB device and Find driver. Check the publisher before approving installation.",
+                )}
+              </p>
               <h3>USB / Unauthorized</h3>
               <p>
                 {t(
@@ -1214,11 +1336,24 @@ function App() {
               <h3>Fastboot</h3>
               <p>
                 {t(
-                  "Setelah reboot, pindai ulang. Driver bootloader bisa berbeda. Gunakan Flash Image untuk memeriksa satu file .img.",
-                  "Rescan after reboot. The bootloader may need a different driver. Use Flash Image to review a single .img.",
+                  "Setelah reboot, pindai ulang. Driver bootloader bisa berbeda. Gunakan Flash Center untuk memeriksa satu file .img.",
+                  "Rescan after reboot. The bootloader may need a different driver. Use Flash Center to review a single .img.",
+                )}
+              </p>
+              <h3>Full OTA</h3>
+              <p>
+                {t(
+                  "Catat ro.product.device di Ringkasan. Cadangkan data. Siapkan full OTA ZIP dan SHA-256 dari vendor sesuai model dan region. Di recovery bawaan pilih Apply update from ADB, lalu Flash Center → Full OTA → Periksa. Jika menu tidak tersedia atau hash tidak cocok, hentikan. Cek hasil akhir di layar HP.",
+                  "Note ro.product.device in Overview. Back up first. Obtain a matching full OTA ZIP and SHA-256 from the vendor. In stock recovery choose Apply update from ADB, then Flash Center → Full OTA → Check. Stop for missing options or mismatches. Verify success on the phone.",
                 )}
               </p>
               <h3>Desktop</h3>
+              <p>
+                {t(
+                  "Pilih Pas layar lalu Mirror. Untuk jendela terpisah pilih Muat aplikasi, cari nama paket, lalu klik. Geser atau ubah ukuran lewat bingkai jendela Windows. Jika kosong, kembali ke Mirror.",
+                  "Choose Fit to screen and Mirror. For separate windows click Load apps, find a package and click it. Move and resize via Windows borders. If blank, use Mirror.",
+                )}
+              </p>
               <p>
                 {t(
                   "Unduh scrcpy dan Platform Tools. Untuk laptop RAM 4 GB mulai dari 720p dan 30 FPS.",
@@ -1240,6 +1375,14 @@ function App() {
           <div className="notice">
             <button onClick={() => msg("")}>×</button>
             {status}
+            {status !== "…" && (
+              <>
+                <CopyLog s={status} t={t} />
+                {/error|fail|denied|offline|unauthorized|not found|locked|mismatch|disconnected|gagal/i.test(
+                  status,
+                ) && <p>{explain(status, t)}</p>}
+              </>
+            )}
           </div>
         )}
       </main>

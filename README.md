@@ -1,11 +1,23 @@
-# Nusantara Forge · 0.2.2 Alpha
+# Nusantara Forge · 0.3.0 Alpha
 Riyzz · Windows 10/11 x64 · Rust, Tauri 2, React dan TypeScript
 
-Toolkit Windows untuk ADB, Fastboot, pengelolaan perangkat dan Android Desktop berbasis scrcpy. Flash Image masih eksperimental.
+Toolkit Windows untuk ADB, Fastboot, pengelolaan perangkat dan Android Desktop berbasis scrcpy. Flash Center masih eksperimental.
 
 [Build Windows](https://github.com/riyzz-dev/Nusantara-Forge/actions) · [Rilis](https://github.com/riyzz-dev/Nusantara-Forge/releases)
 
-Sumber pembaruan GitHub yang dituju adalah `riyzz-dev/Nusantara-Forge`. Versi 0.2.2 memeriksa nomor versi rilis publik saat dibuka. Pilih **Pembaruan → GitHub Releases** untuk membuka unduhan resmi. Pengaturan lama yang tersimpan tetap dipakai. Untuk kembali ke sumber bawaan, gunakan Reset. Untuk berhenti memeriksa saat startup, hapus centang cek otomatis lalu klik Simpan & cek.
+Sumber pembaruan GitHub yang dituju adalah `riyzz-dev/Nusantara-Forge`. Forge memeriksa nomor versi rilis publik saat dibuka. Pilih **Pembaruan → GitHub Releases** untuk membuka unduhan resmi. Pengaturan lama yang tersimpan tetap dipakai. Untuk kembali ke sumber bawaan, gunakan Reset. Untuk berhenti memeriksa saat startup, hapus centang cek otomatis lalu klik Simpan & cek.
+
+## Panduan 0.3.0 Alpha
+
+Kode Forge gratis dengan lisensi MIT. Versi ini untuk pengujian. Mulai dari Ringkasan dan Mirror. Uji koneksi sebelum mencoba operasi yang mengubah HP.
+
+- **Ringkasan** memindai perangkat setiap 5 detik saat terlihat dan jeda selama operasi tertentu. Pilih serial tujuan. Catat model, kode ro.product.device, build dan slot. Data CPU, GPU dan kernel bergantung pada izin ROM. Riwayat menyimpan hingga 100 aktivitas lokal, bisa dinonaktifkan dan dihapus. Periksa log sebelum membagikannya.
+- **Driver Manager** memindai USB Windows saat dibuka. Pilih antarmuka HP lalu Cari driver untuk mencocokkan ID hardware di Windows Update. Code 28 berarti driver belum tersedia. Jika ada pembaruan dengan lisensi yang telah diterima, gunakan Unduh & pasang lalu setujui UAC hanya setelah memeriksa sumber. Windows mengatur lokasi unduhan pembaruan. Jika tidak tersedia, buka situs resmi merek lewat katalog. Windows yang layanan Update atau PowerShell-nya dihapus mungkin tidak mendukung fungsi ini.
+- **Google USB** menyediakan paket r13 untuk perangkat yang cocok. Baca lisensi di halaman resmi, pilih folder, lalu tunggu pemeriksaan SHA-256 dan ekstraksi. Pilih INF dari paket lengkap untuk instalasi lokal. Backup mengekspor driver OEM ke folder yang dipilih. Untuk memulihkannya pilih INF dari hasil ekspor. Driver terpasang pada Windows di PC itu. Jika verifikasi belum pasti atau perlu restart, ikuti petunjuk lalu pindai ulang.
+- **Android Desktop → Muat aplikasi** menampilkan nama paket. Klik aplikasi yang memiliki launcher untuk membuka jendela Windows terpisah lewat scrcpy dengan dukungan new-display dan start-app. Pindah dan ubah ukuran dari bingkai Windows. Coba 720p dan 30 FPS, satu jendela dulu. Fitur ini bergantung pada layar virtual ROM dan izin aplikasi. Samsung DeX asli tidak disertakan.
+- **Flash Center → Periksa berkas** membaca IMG, ZIP, TGZ, GZ berisi tar, BIN, XML dan TXT termasuk scatter. Pratinjau terbatas. Folder atau seret file di tab Fastboot untuk mencocokkan nama IMG. Pilih manual bila ada beberapa kandidat. Penulisan tetap satu target per konfirmasi.
+- **Flash Center → Full OTA** mengirim paket lewat ADB sideload untuk perangkat dengan recovery bawaan yang mendukungnya. Cadangkan data, cocokkan region dan build perangkat, ambil full OTA ZIP serta SHA-256 dari vendor. Di recovery pilih Apply update from ADB, lalu pilih serial sideload di Forge. Masukkan kode perangkat yang dicatat dan hash vendor. Klik Periksa. Metadata ZIP harus mencantumkan kode dan build. Paket dengan tanda incremental, wipe atau downgrade ditolak. Periksa identitas HP sendiri, karena kode yang dimasukkan tidak dibaca dari recovery. Periksa ulang sebelum menyetujui. Jangan cabut kabel. Pastikan recovery menyatakan instalasi berhasil sebelum reboot. Transfer selesai saja belum menjamin OS terpasang. Jika syarat tidak terpenuhi, hentikan dan gunakan panduan resmi produsen.
+- Tidak mendukung flash via Odin, EDL, BROM, scatter atau perangkat mati total. Dukungan khusus vendor memerlukan validasi per model.
 
 ## Perubahan 0.2.2
 
@@ -41,12 +53,12 @@ Untuk setiap rilis baru, naikkan versi di konfigurasi Tauri, Cargo, package.json
 
     node scripts/release.mjs sign "$HOME/forge-private.pem" "src-tauri/target/release/nusantara-forge.exe" release
 
-Gunakan folder release sebagai sumber lokal. Untuk rilis online, unggah forge.json dan forge-update.exe sebagai aset GitHub Releases. Distribusikan isi public.txt lewat saluran tepercaya. Jangan menandatangani installer, ZIP, atau versi lama yang diberi nomor baru. Versi aplikasi harus sama dengan versi manifest dan menyertakan sinyal forge_ready. Script memakai versi src-tauri/tauri.conf.json. Push biasa ke main hanya membuat build. Commit rilis v0.2.2 yang ditandai khusus juga menerbitkan paket unduhan setelah build berhasil. Jika ingin membuat draf lewat GitHub Actions, pemilik repo bisa menyimpan isi PEM di Actions secret FORGE_SIGNING_KEY. Jangan masukkan ke source atau chat. Jalankan Windows x64 dari main secara manual dengan opsi draf. Tinjau hasil sebelum publikasi. Alternatifnya, simpan kunci offline dan tanda tangani secara lokal.
+Gunakan folder release sebagai sumber lokal. Untuk rilis online, unggah forge.json dan forge-update.exe sebagai aset GitHub Releases. Distribusikan isi public.txt lewat saluran tepercaya. Jangan menandatangani installer, ZIP, atau versi lama yang diberi nomor baru. Versi aplikasi harus sama dengan versi manifest dan menyertakan sinyal forge_ready. Script memakai versi src-tauri/tauri.conf.json. Push biasa ke main hanya membuat build. Commit persiapan v0.3.0 Alpha membuat draf. Pilih Alpha, Beta atau Stable saat membuat draf manual. Publikasi memerlukan tinjauan manual. Jika ingin membuat draf lewat GitHub Actions, pemilik repo bisa menyimpan isi PEM di Actions secret FORGE_SIGNING_KEY. Jangan masukkan ke source atau chat. Jalankan Windows x64 dari main secara manual dengan opsi draf. Tinjau hasil sebelum publikasi. Alternatifnya, simpan kunci offline dan tanda tangani secara lokal.
 
-## Flash Image · eksperimental
+## Flash Center · eksperimental
 Fitur ini menulis langsung ke partisi perangkat. Belum ada uji penulisan fisik. Gunakan Periksa saja bila tidak yakin. Simpan cadangan data dan image pemulihan dari build persis yang terpasang. Salah image dapat menyebabkan HP tidak bisa boot. Jangan lepas kabel atau matikan PC saat menulis.
 
-- Hanya Fastboot dengan bootloader yang melaporkan unlocked=yes. Tidak ada pembukaan kunci, MediaTek scatter, BROM, SP Flash Tool, format, penghapusan data, perubahan slot, atau reboot otomatis.
+- Untuk IMG diperlukan Fastboot dengan bootloader yang melaporkan unlocked=yes. Tidak ada pembukaan kunci, MediaTek scatter, BROM, SP Flash Tool, format, penghapusan data, perubahan slot, atau reboot otomatis.
 - Target tunggal boot, init_boot, vendor_boot atau recovery bila tersedia. Forge meminta has-slot, current-slot bila perlu dan partition-size dalam hex. Jika info tidak lengkap, operasi berhenti. Partisi A/B memakai slot aktif saja.
 - Pilih .img lokal mentah hingga 512 MiB. Periksa hanya membaca. Cocokkan serial, produk, partisi, sumber firmware dan SHA-256 secara mandiri. Header dan ukuran hanya menyaring kesalahan dasar. Recovery dan boot bisa berbagi header. Hash bukan bukti kompatibilitas.
 - Penulisan memerlukan centang, frasa yang sama dengan tampilan dan persetujuan dialog akhir. Aplikasi memeriksa ulang rencana serta hash sebelum menulis. Jika hasil tidak jelas, simpan log dan periksa kondisi perangkat sebelum tindakan lain.
@@ -66,12 +78,12 @@ Fitur ini menulis langsung ke partisi perangkat. Belum ada uji penulisan fisik. 
 - Build lokal Windows x64 lintas platform, profil dev dengan aset produksi. Belum ditandatangani dan belum diuji langsung di Windows atau dengan HP fisik. Windows modifikasi mungkin kehilangan WebView2 atau driver. Tidak ada jaminan semua model berfungsi.
 - Berkas mendukung daftar, masuk folder, unggah dan unduh di /sdcard dengan jalur folder sederhana. Belum dua panel atau drag and drop. Backup APK termasuk split APK yang dapat dibaca, tanpa data pribadi aplikasi. Install untuk satu APK biasa.
 - Info su dan nama paket hanya indikator. Manager dapat disembunyikan. Treble, ABI dan slot adalah informasi mentah, tidak memastikan kecocokan GSI atau image. Magisk dan KernelSU hanya diunduh. Tidak ada pemasangan root otomatis.
-- RAM dipantau per 6 detik, suhu berasal dari baterai. CPU, perangkat USB dan logcat diperiksa manual. Driver OEM tidak dipasang otomatis. Pemindaian USB memerlukan pnputil yang mendukung /enum-devices.
-- Terminal Fastboot terbatas pada informasi dan reboot. Penulisan hanya melalui Flash Image. Belum ada ganti slot, verifikasi kecocokan firmware, pemantauan GPU/FPS, desktop dengan taskbar sendiri, APK pendamping, preview layar terintegrasi, model 3D perangkat, atau tab terminal paralel. Teks teknis dan sebagian tombol tetap berbahasa Inggris.
+- RAM dipantau per 6 detik, suhu berasal dari baterai. CPU, perangkat USB dan logcat diperiksa manual. Driver dipasang di Driver Manager setelah persetujuan. Pemindaian USB memerlukan pnputil yang mendukung /enum-devices.
+- Terminal Fastboot terbatas pada informasi dan reboot. Penulisan hanya melalui Flash Center. Belum ada ganti slot, verifikasi kecocokan firmware, pemantauan GPU/FPS, desktop dengan taskbar sendiri, APK pendamping, preview layar terintegrasi, model 3D perangkat, atau tab terminal paralel. Teks teknis dan sebagian tombol tetap berbahasa Inggris.
 - Gratis dengan lisensi MIT untuk kode Forge. Tidak ada premium di Alpha. Lisensi komponen pihak ketiga berlaku terpisah.
 
 ## Build
-Windows x64 dengan Rust stable MSVC, Visual Studio Build Tools C++, Windows SDK, WebView2 dan Node.js 22. Dari root repo jalankan npm ci --legacy-peer-deps lalu npm run tauri dev atau npm run tauri build. File di src-tauri/target/release. Untuk GitHub Actions, taruh isi ZIP sumber termasuk .github di root repo. Push menjalankan workflow Windows x64. Artifacts berisi installer NSIS dan ZIP portable. Workflow belum dijalankan di GitHub. Folder node_modules dan target tidak disertakan. setup.nsi untuk paket lokal MinGW saja, build GitHub menggunakan konfigurasi Tauri.
+Windows x64 dengan Rust stable MSVC, Visual Studio Build Tools C++, Windows SDK, WebView2 dan Node.js 22. Dari root repo jalankan npm ci --legacy-peer-deps lalu npm run tauri dev atau npm run tauri build. File di src-tauri/target/release. Untuk GitHub Actions, taruh isi ZIP sumber termasuk .github di root repo. Push menjalankan workflow Windows x64. Artifacts berisi installer NSIS dan ZIP portable. Folder node_modules dan target tidak disertakan. setup.nsi untuk paket lokal MinGW saja, build GitHub menggunakan konfigurasi Tauri.
 
 ## Sumber unduhan
 - https://developer.android.com/studio/terms
@@ -80,7 +92,7 @@ Windows x64 dengan Rust stable MSVC, Visual Studio Build Tools C++, Windows SDK,
 - https://github.com/topjohnwu/Magisk/releases
 - https://github.com/tiann/KernelSU/releases
 
-Forge menampilkan SHA-256 hasil unduhan dan membandingkan dengan digest GitHub jika tersedia. Unduhan dari Google tidak memakai hash referensi terpisah. Periksa sumber sebelum memasang. Jangan kirim log yang berisi serial, alamat IP atau data pribadi.
+Forge menampilkan SHA-256 hasil unduhan dan membandingkan dengan digest GitHub jika tersedia. Platform Tools tidak memakai hash referensi terpisah. Paket Google USB Driver memakai hash SHA-256 yang ditetapkan di source. Periksa sumber sebelum memasang. Jangan kirim log yang berisi serial, alamat IP atau data pribadi.
 
 
 ## Tes dari root source

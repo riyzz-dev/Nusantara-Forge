@@ -74,7 +74,7 @@ export function useUpdates(t: (a: string, b: string) => string) {
         if (install) return;
         const version = await invoke<string>("official_release");
         const latest = version.split(".").map(Number);
-        const current = "0.2.2".split(".").map(Number);
+        const current = "0.3.0".split(".").map(Number);
         const different = latest.findIndex((n, i) => n !== current[i]);
         const newer =
           version && different >= 0 && latest[different] > current[different];
@@ -142,7 +142,7 @@ export function useUpdates(t: (a: string, b: string) => string) {
       <section>
         <div className="row">
           <ShieldCheck />
-          <strong>Nusantara Forge　0.2.2 Alpha</strong>
+          <strong>Nusantara Forge　0.3.0 Alpha</strong>
           <div className="fill" />
           <small>Windows x64</small>
         </div>
