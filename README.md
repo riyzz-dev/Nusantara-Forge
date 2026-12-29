@@ -1,2 +1,81 @@
-# Nusantara-Forge
-Windows toolkit for ADB, Fastboot and Android Desktop. Built with Rust, Tauri and React by Riyzz.
+# Nusantara Forge · 0.2.1 Alpha
+Riyzz · Windows 10/11 x64 · Rust, Tauri 2, React dan TypeScript
+
+Toolkit Windows untuk ADB, Fastboot, pengelolaan perangkat dan Android Desktop berbasis scrcpy. Flash Image masih eksperimental.
+
+[Build Windows](https://github.com/riyzz-dev/Nusantara-Forge/actions) · [Rilis](https://github.com/riyzz-dev/Nusantara-Forge/releases)
+
+Sumber pembaruan GitHub yang dituju adalah `riyzz-dev/Nusantara-Forge`. Fitur ini memerlukan rilis publik dengan manifest bertanda tangan dan kunci publik tepercaya.
+
+## Pindah dari 0.1.0 atau 0.2.0
+Tutup Forge dan scrcpy. Untuk portable, ekstrak ZIP baru ke folder baru dan salin folder ForgeData lama ke sebelah EXE baru. Simpan salinan versi lama sampai versi baru berhasil diuji. Untuk installer, gunakan lokasi instalasi sebelumnya. Installer dan portable punya lokasi data berbeda.
+
+Forge mencari executable di folder pilihan tersimpan, direktori data, folder EXE, subfolder platform-tools dan scrcpy, tools, lokasi data lokal, Android SDK, WinGet dan PATH. Deteksi berdasarkan keberadaan file, tidak membuktikan keaslian atau kesehatan binary. Periksa lokasi yang ditampilkan. Untuk instalasi khusus, pilih folder secara manual. Forge tidak memindai seluruh disk. Jika dua executable Platform Tools sudah ada, atau scrcpy tersedia, unduhan terkait dinonaktifkan. Magisk dan KernelSU tetap unduhan APK manual.
+
+Di Android Desktop, pilih Pas layar (default), Layar penuh, atau Ukuran bawaan, lalu buka sesi baru. Pas layar memberi ruang untuk bingkai dan taskbar. Bilah hitam mungkin muncul untuk menjaga proporsi gambar. Resolusi virtual otomatis menjadi 1280×720. Resolusi dan ukuran jendela bisa diatur terpisah.
+
+## Pembaruan mulai 0.2.1
+Versi 0.1.0 dan 0.2.0 perlu diperbarui manual satu kali. Untuk portable, setelah membuat cadangan kamu juga bisa mengekstrak paket portable ke dalam folder lama dan mengganti file aplikasi. Biarkan ForgeData tetap ada. Tidak perlu mengunduh ulang Platform Tools atau scrcpy yang masih tersedia.
+
+Belum ada server rilis bawaan. Tanpa sumber, aplikasi tetap berfungsi. Forge tidak membaca percakapan atau file baru dari ChatGPT.
+
+1. Buka Pembaruan. Pilih folder lokal yang berisi forge.json dan forge-update.exe dari penerbit tepercaya, atau masukkan pemilik/repo GitHub publik dengan kedua aset tersebut di rilis Latest.
+2. Tempel kunci publik Ed25519 penerbit (64 karakter heksadesimal). Verifikasi kunci lewat saluran tepercaya terpisah. Jangan memasukkan private key atau mengganti kunci atas permintaan file unduhan. Pengaturan ini tersimpan di profil WebView2 per PC. Pilih ulang folder jika huruf drive berubah.
+3. Klik Simpan & cek. Jika diaktifkan, Forge memeriksa saat aplikasi dibuka. Pemberitahuan muncul di dalam aplikasi. Versi baru hanya dipasang dengan persetujuanmu. Tutup scrcpy, hentikan pekerjaan, pastikan tersedia ruang kosong sedikitnya 200 MB dan jangan cabut drive.
+4. Forge memeriksa versi, tanda tangan, ukuran dan SHA-256. Helper mengganti EXE di folder yang sama, mempertahankan pengaturan dan tools lalu membuka aplikasi. Jika aplikasi gagal dimulai atau tidak mengirim tanda siap dalam 45 detik, helper mencoba mengembalikan EXE sebelumnya. Pemulihan tidak mencakup kegagalan setelah tanda siap, mati listrik, kerusakan drive atau perubahan data pengguna.
+5. Jika terjadi kegagalan dan Forge tidak bisa dibuka, tutup semua proses Forge lalu gunakan paket lama yang disimpan atau salin file berakhiran .exe.previous ke nama EXE semula setelah menyimpan salinan file yang bermasalah. Simpan WebView2Loader.dll bersama EXE. Untuk perubahan DLL atau runtime, gunakan paket lengkap yang sesuai.
+
+## Menyiapkan rilis sendiri (pengembang)
+Jalankan dari root source dengan Node.js 22. Gunakan direktori pribadi di luar repo untuk kunci. Buat sekali dan cadangkan secara aman. Jangan unggah file PEM atau menyimpannya di flashdisk publik.
+
+    node scripts/release.mjs init "$HOME/forge-private.pem"
+
+Untuk setiap rilis baru, naikkan versi di konfigurasi Tauri, Cargo, package.json dan UI, lalu build Windows x64. Tanda tangani hanya EXE aplikasi hasil build yang sudah diperiksa. Contoh PowerShell setelah build lokal dari source:
+
+    node scripts/release.mjs sign "$HOME/forge-private.pem" "src-tauri/target/release/nusantara-forge.exe" release
+
+Gunakan folder release sebagai sumber lokal. Untuk rilis online, unggah forge.json dan forge-update.exe sebagai aset GitHub Releases. Distribusikan isi public.txt lewat saluran tepercaya. Jangan menandatangani installer, ZIP, atau versi lama yang diberi nomor baru. Versi aplikasi harus sama dengan versi manifest dan menyertakan sinyal forge_ready. Script memakai versi src-tauri/tauri.conf.json. Push ke main hanya membuat build. Jika ingin membuat draf lewat GitHub Actions, pemilik repo bisa menyimpan isi PEM di Actions secret FORGE_SIGNING_KEY. Jangan masukkan ke source atau chat. Jalankan Windows x64 dari main secara manual dengan opsi draf. Tinjau hasil sebelum publikasi. Alternatifnya, simpan kunci offline dan tanda tangani secara lokal.
+
+## Flash Image · eksperimental
+Fitur ini menulis langsung ke partisi perangkat. Belum ada uji penulisan fisik. Gunakan Periksa saja bila tidak yakin. Simpan cadangan data dan image pemulihan dari build persis yang terpasang. Salah image dapat menyebabkan HP tidak bisa boot. Jangan lepas kabel atau matikan PC saat menulis.
+
+- Hanya Fastboot dengan bootloader yang melaporkan unlocked=yes. Tidak ada pembukaan kunci, MediaTek scatter, BROM, SP Flash Tool, format, penghapusan data, perubahan slot, atau reboot otomatis.
+- Target tunggal boot, init_boot, vendor_boot atau recovery bila tersedia. Forge meminta has-slot, current-slot bila perlu dan partition-size dalam hex. Jika info tidak lengkap, operasi berhenti. Partisi A/B memakai slot aktif saja.
+- Pilih .img lokal mentah hingga 512 MiB. Periksa hanya membaca. Cocokkan serial, produk, partisi, sumber firmware dan SHA-256 secara mandiri. Header dan ukuran hanya menyaring kesalahan dasar. Recovery dan boot bisa berbagi header. Hash bukan bukti kompatibilitas.
+- Penulisan memerlukan centang, frasa yang sama dengan tampilan dan persetujuan dialog akhir. Aplikasi memeriksa ulang rencana serta hash sebelum menulis. Jika hasil tidak jelas, simpan log dan periksa kondisi perangkat sebelum tindakan lain.
+- Tidak ada batas waktu paksa selama penulisan. Gunakan Fastboot dari Google yang tepercaya dan jangan jalankan alat lain pada HP yang sama.
+
+## Mulai
+1. Pasang Microsoft Edge WebView2 Runtime jika Windows belum memilikinya. https://developer.microsoft.com/microsoft-edge/webview2/
+2. Portable — ekstrak seluruh ZIP ke folder baru di PC atau flashdisk. Jalankan Nusantara-Forge.exe bersama WebView2Loader.dll dan portable.flag. Jangan buka langsung di ZIP. Folder ForgeData berisi unduhan dan pilihan jalur tools. Profil WebView2 serta otorisasi ADB tetap berada di PC. Tutup sesi sebelum mencabut flashdisk.
+3. Installer — jalankan Setup dan pilih folder kosong tersendiri. Buka Nusantara Forge dari Start. Versi installer menyimpan tools di %LOCALAPPDATA%\id.riyzz.nusantaraforge dan membiarkannya saat uninstall. Gunakan paket portable untuk berpindah PC.
+4. Di Unduhan, klik Cek ulang. Jika muncul Dipakai, Forge menggunakan file yang terdeteksi. Jika tidak, pilih folder platform-tools yang berisi adb.exe dan fastboot.exe atau baca ketentuan Google lalu unduh. Lakukan hal serupa untuk scrcpy. Koneksi internet diperlukan untuk unduhan. Gunakan hanya folder tepercaya.
+5. Di HP milikmu, aktifkan USB debugging dan setujui sidik jari PC pribadi. Pindai ulang setelah memasang kabel atau berpindah mode. Jika ada beberapa perangkat, pilih serial tujuan sebelum bekerja. Tunggu operasi selesai sebelum pindah perangkat. Matikan debugging setelah selesai.
+6. Wi-Fi — gunakan jaringan pribadi. Masukkan IP dan port pairing beserta kode dari Wireless debugging di HP, klik pair. Ganti alamat dengan IP dan port koneksi utama, klik connect. Jangan membagikan kode.
+7. Coba Terminal dengan shell getprop ro.product.model atau getvar product di fastboot. Perintah langsung berjalan pada perangkat terpilih setelah konfirmasi. Hindari perintah yang belum dipahami. Terminal mendukung satu perintah per eksekusi, riwayat sesi dan tombol panah. Tidak ada shell interaktif. Batas 45 detik untuk perintah umum, 30 menit untuk transfer dan instalasi.
+8. Android Desktop membuka jendela scrcpy terpisah. Coba 1280x720, 30 FPS dan Mirror dahulu. Angka resolusi Mirror membatasi sisi terpanjang. Virtual display memakai ukuran yang dipilih. Audio, gamepad, clipboard, launcher dan multitasking mengikuti kemampuan HP dan scrcpy. Tutup jendela untuk menyelesaikan rekaman MP4.
+
+## Batas Alpha
+- Build lokal Windows x64 lintas platform, profil dev dengan aset produksi. Belum ditandatangani dan belum diuji langsung di Windows atau dengan HP fisik. Windows modifikasi mungkin kehilangan WebView2 atau driver. Tidak ada jaminan semua model berfungsi.
+- Berkas mendukung daftar, masuk folder, unggah dan unduh di /sdcard dengan jalur folder sederhana. Belum dua panel atau drag and drop. Backup APK termasuk split APK yang dapat dibaca, tanpa data pribadi aplikasi. Install untuk satu APK biasa.
+- Info su dan nama paket hanya indikator. Manager dapat disembunyikan. Treble, ABI dan slot adalah informasi mentah, tidak memastikan kecocokan GSI atau image. Magisk dan KernelSU hanya diunduh. Tidak ada pemasangan root otomatis.
+- RAM dipantau per 6 detik, suhu berasal dari baterai. CPU, perangkat USB dan logcat diperiksa manual. Driver OEM tidak dipasang otomatis. Pemindaian USB memerlukan pnputil yang mendukung /enum-devices.
+- Terminal Fastboot terbatas pada informasi dan reboot. Penulisan hanya melalui Flash Image. Belum ada ganti slot, verifikasi kecocokan firmware, pemantauan GPU/FPS, desktop dengan taskbar sendiri, APK pendamping, preview layar terintegrasi, model 3D perangkat, atau tab terminal paralel. Teks teknis dan sebagian tombol tetap berbahasa Inggris.
+- Gratis dengan lisensi MIT untuk kode Forge. Tidak ada premium di Alpha. Lisensi komponen pihak ketiga berlaku terpisah.
+
+## Build
+Windows x64 dengan Rust stable MSVC, Visual Studio Build Tools C++, Windows SDK, WebView2 dan Node.js 22. Dari root repo jalankan npm ci --legacy-peer-deps lalu npm run tauri dev atau npm run tauri build. File di src-tauri/target/release. Untuk GitHub Actions, taruh isi ZIP sumber termasuk .github di root repo. Push menjalankan workflow Windows x64. Artifacts berisi installer NSIS dan ZIP portable. Workflow belum dijalankan di GitHub. Folder node_modules dan target tidak disertakan. setup.nsi untuk paket lokal MinGW saja, build GitHub menggunakan konfigurasi Tauri.
+
+## Sumber unduhan
+- https://developer.android.com/studio/terms
+- https://developer.android.com/tools/releases/platform-tools
+- https://github.com/Genymobile/scrcpy/releases
+- https://github.com/topjohnwu/Magisk/releases
+- https://github.com/tiann/KernelSU/releases
+
+Forge menampilkan SHA-256 hasil unduhan dan membandingkan dengan digest GitHub jika tersedia. Unduhan dari Google tidak memakai hash referensi terpisah. Periksa sumber sebelum memasang. Jangan kirim log yang berisi serial, alamat IP atau data pribadi.
+
+
+## Tes dari root source
+- rustc --edition 2021 --test src-tauri/src/checks.rs -o checks-test (jalankan hasil kompilasi).
+- Setelah npm run build, jalankan python tests/ui.py dengan Playwright Python dan Chromium terpasang. Variabel CHROME opsional untuk lokasi Chromium. Tes memakai IPC simulasi dan membatalkan konfirmasi akhir. Tidak menghubungi HP.
