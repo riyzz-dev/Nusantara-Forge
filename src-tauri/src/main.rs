@@ -252,7 +252,7 @@ fn download(app: AppHandle, id: String) -> R {
         return Ok("Tools detected · memakai instalasi yang tersedia".into());
     }
     let client = reqwest::blocking::Client::builder()
-        .user_agent("NusantaraForge/0.2")
+        .user_agent("NusantaraForge/0.3.1")
         .https_only(true)
         .timeout(Duration::from_secs(300))
         .build()
@@ -412,9 +412,13 @@ fn main() {
             drivers::vendor_link,
             firmware::firmware,
             firmware::partitions,
+            ai::ai_assets,
+            ai::ai_pause,
+            ai::ai_ask,
             update::upgrade,
             update::forge_ready,
             update::official_release,
+            update::official_package,
             update::open_releases
         ])
         .on_window_event(|_, event| {
@@ -428,6 +432,7 @@ fn main() {
         .expect("Forge");
 }
 
+mod ai;
 mod checks;
 mod drivers;
 mod firmware;

@@ -1,3 +1,4 @@
+import { Ask } from "./ForgeAI";
 import React, { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -28,10 +29,12 @@ const parts = ["boot", "init_boot", "vendor_boot", "recovery"];
 const base = (p: string) => p.split(/[\\/]/).pop() || "";
 const mib = (n: number) => (n / 1048576).toFixed(2) + " MiB";
 export function Flash({
+  codename,
   serial,
   sideload,
   t,
 }: {
+  codename: string;
   serial: string;
   sideload: string;
   t: T;
@@ -409,6 +412,43 @@ export function Flash({
                 <p>{info.path}</p>
                 {info.sha && <p>SHA-256　{info.sha}</p>}
                 {info.meta && <pre>{info.meta}</pre>}
+                {info.kind !== "Folder" && (
+                  <>
+                    {info.meta && (
+                      <p>
+                        {(() => {
+                          const ids = info.meta
+                            .match(/^pre-device=(.+)$/m)?.[1]
+                            ?.trim()
+                            .split("|");
+                          return !codename || !ids
+                            ? t(
+                                "Kode belum dapat dibandingkan.",
+                                "Device code unavailable.",
+                              )
+                            : ids.includes(codename)
+                              ? t(
+                                  "Kode cocok. Tetap periksa region dan build.",
+                                  "Device code matches. Verify region and build.",
+                                )
+                              : t(
+                                  "Kode perangkat berbeda. Jangan flash.",
+                                  "Device code mismatch. Do not flash.",
+                                );
+                        })()}
+                      </p>
+                    )}
+                    <Ask
+                      s={[
+                        "Firmware " + info.kind,
+                        info.size + " bytes",
+                        codename,
+                        info.meta,
+                        info.entries.slice(0, 12).join("\n"),
+                      ].join("\n")}
+                    />
+                  </>
+                )}
                 {info.kind === "Folder" ? (
                   <div className="entries">
                     {info.entries.map((f) => (
@@ -460,6 +500,14 @@ export function Flash({
           </p>
           <p>SHA-256　{plan.sha}</p>
           <p>{plan.tool}</p>
+          <Ask
+            s={[
+              "Firmware · " + plan.target,
+              plan.product,
+              plan.build,
+              plan.length + " bytes",
+            ].join("\n")}
+          />
           <p>
             {t(
               "Belum ada data ditulis. Firmware yang keliru bisa menghapus data atau menyebabkan bootloop.",
@@ -498,6 +546,7 @@ export function Flash({
           {error && <p>{explain(log, t)}</p>}
           <pre>{log}</pre>
           <CopyLog s={log} t={t} />
+          {error && <Ask s={log} />}
         </section>
       )}
       {busy && (

@@ -1,13 +1,35 @@
-# Nusantara Forge · 0.3.0 Alpha
+# Nusantara Forge · 0.3.1 Alpha
 Riyzz · Windows 10/11 x64 · Rust, Tauri 2, React dan TypeScript
 
 Toolkit Windows untuk ADB, Fastboot, pengelolaan perangkat dan Android Desktop berbasis scrcpy. Flash Center masih eksperimental.
 
 [Build Windows](https://github.com/riyzz-dev/Nusantara-Forge/actions) · [Rilis](https://github.com/riyzz-dev/Nusantara-Forge/releases)
 
+## Update 0.3.1
+
+### Pembaruan
+
+- [x] **Forge AI baru** dengan diagnosis offline dan panduan interaktif.
+- [x] Panel kanan, halaman AI dan jendela mengambang.
+- [x] Model lokal Qwen opsional dan koneksi server online pilihan pengguna.
+- [x] Penyaringan log, pratinjau kiriman dan chat tanpa riwayat permanen.
+- [x] Logo perangkat asli di Ringkasan dan Driver Manager.
+- [x] Perbaikan Android Desktop, Flash Center dan Pembaruan.
+
+[Lihat checklist lengkap dan status pengujian](UPDATE-0.3.1.md) · [Sumber logo](BRANDS.md)
+
+## Mulai menggunakan Forge AI
+
+1. Pilih **Forge AI → Diagnosis**. Coba `ADB unauthorized` atau buka tombol Forge AI di samping error. Diagnosis mengenali pola umum secara lokal. Gunakan tab Panduan untuk berpindah ke menu terkait. Tombol ikon USB meminta izin sebelum membaca info HP. Perintah pemeriksaan bawaan dapat disiapkan di Terminal, lalu perlu ditinjau dan dikonfirmasi sendiri.
+2. Untuk percakapan offline, buka **Unduhan → Unduh AI**. [Qwen 2.5 0.5B Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) berukuran 491 MB dan [llama.cpp b13801 CPU x64](https://github.com/ggml-org/llama.cpp/releases/tag/b13801) sekitar 28 MB. Sisakan ruang tambahan di folder sementara Windows. Forge mencocokkan ukuran dan SHA-256 unduhan bawaan. File parsial bisa dilanjutkan bila server mendukungnya. Lokasi bawaan portable mengikuti ForgeData. Pilih ulang folder khusus jika huruf drive berubah. Untuk model lain, pilih GGUF tepercaya yang cocok untuk percakapan. File impor tidak diverifikasi terhadap katalog.
+3. Pada laptop RAM 4 GB, coba CPU Auto, satu pertanyaan singkat dan batas 128 token. Mesin dimuat per pertanyaan dan dihentikan sesudah menjawab. Proses dibatasi lewat Windows Job Object, pemetaan file dan cache sistem dapat memakai memori tambahan. Model kecil bisa salah atau lambat. Masukan lokal dibatasi 1.450 karakter termasuk instruksi. Istilah teknis bisa tetap berbahasa Inggris.
+4. Auto mendahulukan diagnosis bawaan lalu model lokal. Layanan online bersifat opsional. Jika tidak ada model lokal, Forge bisa menawarkan pratinjau untuk server yang sudah diatur. Isi alamat lengkap HTTPS berakhiran /chat/completions, nama model dan kunci bila diperlukan. Pakai server kompatibel OpenAI yang diizinkan untukmu. Tidak ada akun atau kredit bersama. Forge tidak membeli kredit dan tidak bisa memastikan batas biaya server eksternal. Untuk menjamin tanpa biaya API, gunakan diagnosis atau GGUF lokal.
+5. Lampiran teks TXT, LOG, XML dan JSON dibatasi 5 MiB dan diringkas menjadi cuplikan. Gambar PNG, JPEG dan WebP memerlukan server dengan model visual. Periksa pratinjau teks dan sensor gambar sendiri. Penyaringan identitas bisa terlewat. Online mengirim satu pertanyaan dan lampiran saat dikonfirmasi. Server tujuan bisa mencatat data. Jawaban AI tidak memiliki akses eksekusi. Forge tidak menulis chat atau API key ke penyimpanan. Preferensi lokal seperti jalur model disimpan terpisah. Tutup sesi dengan X untuk menghapus pesan dari tampilan, dan pilih Lupakan koneksi untuk menghapus konfigurasi server dari memori.
+6. **Pembaruan → Periksa & pasang** tersedia saat ada Stable lebih baru di repositori resmi. Jalur ini memerlukan rilis GitHub immutable dan SHA-256 aset portable di API GitHub, dengan persetujuan terpisah sebelum mengganti EXE. Jika syarat tidak terpenuhi, unduh paket dari halaman rilis. Sumber khusus tetap memerlukan manifest dan tanda tangan Ed25519. Draf, Alpha dan Beta tidak ditawarkan lewat Latest.
+
 Sumber pembaruan GitHub yang dituju adalah `riyzz-dev/Nusantara-Forge`. Forge memeriksa nomor versi rilis publik saat dibuka. Pilih **Pembaruan → GitHub Releases** untuk membuka unduhan resmi. Pengaturan lama yang tersimpan tetap dipakai. Untuk kembali ke sumber bawaan, gunakan Reset. Untuk berhenti memeriksa saat startup, hapus centang cek otomatis lalu klik Simpan & cek.
 
-## Panduan 0.3.0 Alpha
+## Panduan 0.3.1 Alpha
 
 Kode Forge gratis dengan lisensi MIT. Versi ini untuk pengujian. Mulai dari Ringkasan dan Mirror. Uji koneksi sebelum mencoba operasi yang mengubah HP.
 
@@ -24,7 +46,7 @@ Kode Forge gratis dengan lisensi MIT. Versi ini untuk pengujian. Mulai dari Ring
 - Pemindaian ADB dan Fastboot ditangani terpisah. Jika salah satu gagal, perangkat dari alat lain tetap terlihat. Buka kembali jendela Ringkasan atau ADB & Fastboot untuk memindai ulang.
 - Ringkasan menampilkan chipset dan slot jika tersedia, serta petunjuk untuk status offline dan unauthorized.
 - Pemantauan berjalan hanya di Ringkasan yang terlihat, dengan satu permintaan aktif per sesi. Pemeriksaan dilanjutkan setelah error sementara. Log terminal dibatasi hingga 60 entri dan 262.144 karakter per perangkat untuk empat perangkat terakhir.
-- Unduhan biasa tersedia melalui GitHub Releases. Instalasi dalam aplikasi hanya untuk rilis dengan manifest bertanda tangan yang lolos pemeriksaan kunci tepercaya. Jangan menggunakan installer sebagai forge-update.exe.
+- Unduhan biasa tersedia melalui GitHub Releases. Instalasi dari sumber khusus hanya untuk rilis dengan manifest bertanda tangan yang lolos pemeriksaan kunci tepercaya. Jangan menggunakan installer sebagai forge-update.exe.
 
 ## Pindah dari 0.1.0, 0.2.0 atau 0.2.1
 Tutup Forge dan scrcpy. Untuk portable, ekstrak ZIP baru ke folder baru dan salin folder ForgeData lama ke sebelah EXE baru. Simpan salinan versi lama sampai versi baru berhasil diuji. Untuk installer, gunakan lokasi instalasi sebelumnya. Installer dan portable punya lokasi data berbeda.
@@ -53,7 +75,7 @@ Untuk setiap rilis baru, naikkan versi di konfigurasi Tauri, Cargo, package.json
 
     node scripts/release.mjs sign "$HOME/forge-private.pem" "src-tauri/target/release/nusantara-forge.exe" release
 
-Gunakan folder release sebagai sumber lokal. Untuk rilis online, unggah forge.json dan forge-update.exe sebagai aset GitHub Releases. Distribusikan isi public.txt lewat saluran tepercaya. Jangan menandatangani installer, ZIP, atau versi lama yang diberi nomor baru. Versi aplikasi harus sama dengan versi manifest dan menyertakan sinyal forge_ready. Script memakai versi src-tauri/tauri.conf.json. Push biasa ke main hanya membuat build. Commit persiapan v0.3.0 Alpha membuat draf. Pilih Alpha, Beta atau Stable saat membuat draf manual. Publikasi memerlukan tinjauan manual. Jika ingin membuat draf lewat GitHub Actions, pemilik repo bisa menyimpan isi PEM di Actions secret FORGE_SIGNING_KEY. Jangan masukkan ke source atau chat. Jalankan Windows x64 dari main secara manual dengan opsi draf. Tinjau hasil sebelum publikasi. Alternatifnya, simpan kunci offline dan tanda tangani secara lokal.
+Gunakan folder release sebagai sumber lokal. Untuk rilis online, unggah forge.json dan forge-update.exe sebagai aset GitHub Releases. Distribusikan isi public.txt lewat saluran tepercaya. Jangan menandatangani installer, ZIP, atau versi lama yang diberi nomor baru. Versi aplikasi harus sama dengan versi manifest dan menyertakan sinyal forge_ready. Script memakai versi src-tauri/tauri.conf.json. Push biasa ke main hanya membuat build. Commit persiapan v0.3.1 Alpha membuat draf. Pilih Alpha, Beta atau Stable saat membuat draf manual. Publikasi memerlukan tinjauan manual. Jika ingin membuat draf lewat GitHub Actions, pemilik repo bisa menyimpan isi PEM di Actions secret FORGE_SIGNING_KEY. Jangan masukkan ke source atau chat. Jalankan Windows x64 dari main secara manual dengan opsi draf. Tinjau hasil sebelum publikasi. Alternatifnya, simpan kunci offline dan tanda tangani secara lokal.
 
 ## Flash Center · eksperimental
 Fitur ini menulis langsung ke partisi perangkat. Belum ada uji penulisan fisik. Gunakan Periksa saja bila tidak yakin. Simpan cadangan data dan image pemulihan dari build persis yang terpasang. Salah image dapat menyebabkan HP tidak bisa boot. Jangan lepas kabel atau matikan PC saat menulis.
@@ -66,7 +88,7 @@ Fitur ini menulis langsung ke partisi perangkat. Belum ada uji penulisan fisik. 
 
 ## Mulai
 1. Pasang Microsoft Edge WebView2 Runtime jika Windows belum memilikinya. https://developer.microsoft.com/microsoft-edge/webview2/
-2. Portable — ekstrak seluruh ZIP ke folder baru di PC atau flashdisk. Jalankan Nusantara-Forge.exe bersama WebView2Loader.dll dan portable.flag. Jangan buka langsung di ZIP. Folder ForgeData berisi unduhan dan pilihan jalur tools. Profil WebView2 serta otorisasi ADB tetap berada di PC. Tutup sesi sebelum mencabut flashdisk.
+2. Portable — ekstrak seluruh ZIP ke folder baru di PC atau flashdisk. Jalankan Nusantara-Forge.exe bersama portable.flag dan WebView2Loader.dll jika ada. Jangan buka langsung di ZIP. Folder ForgeData berisi unduhan dan pilihan jalur tools. Profil WebView2 serta otorisasi ADB tetap berada di PC. Tutup sesi sebelum mencabut flashdisk.
 3. Installer — jalankan Setup dan pilih folder kosong tersendiri. Buka Nusantara Forge dari Start. Versi installer menyimpan tools di %LOCALAPPDATA%\id.riyzz.nusantaraforge dan membiarkannya saat uninstall. Gunakan paket portable untuk berpindah PC.
 4. Di Unduhan, klik Cek ulang. Jika muncul Dipakai, Forge menggunakan file yang terdeteksi. Jika tidak, pilih folder platform-tools yang berisi adb.exe dan fastboot.exe atau baca ketentuan Google lalu unduh. Lakukan hal serupa untuk scrcpy. Koneksi internet diperlukan untuk unduhan. Gunakan hanya folder tepercaya.
 5. Di HP milikmu, aktifkan USB debugging dan setujui sidik jari PC pribadi. Pindai ulang setelah memasang kabel atau berpindah mode. Jika ada beberapa perangkat, pilih serial tujuan sebelum bekerja. Tunggu operasi selesai sebelum pindah perangkat. Matikan debugging setelah selesai.

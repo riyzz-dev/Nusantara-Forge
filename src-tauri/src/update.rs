@@ -8,7 +8,7 @@ fn client() -> Res<reqwest::blocking::Client> {
         .https_only(true)
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(300))
-        .user_agent("NusantaraForge/0.3.0")
+        .user_agent("NusantaraForge/0.3.1")
         .build()
         .map_err(err)
 }
@@ -100,6 +100,9 @@ fn process(
         let _ = fs::remove_file(tmp);
         return Err("SHA-256 mismatch".into());
     }
+    install_verified(app, path, digest)
+}
+fn install_verified(app: AppHandle, path: PathBuf, digest: String) -> Res<Value> {
     let helper = side(&path, ".forge-helper.exe");
     fs::copy(&path, &helper).map_err(err)?;
     let _ = fs::remove_file(side(&path, ".update-status"));
@@ -203,4 +206,124 @@ pub fn open_releases() -> R {
         .spawn()
         .map_err(err)?;
     Ok(String::new())
+}
+
+// Optional interactive install for the built-in GitHub source only.
+// Custom sources still require a signed manifest and never fall back here.
+fn official(app: AppHandle, requested: String, expected: Option<Value>) -> Res<Value> {
+    if version(&requested)? <= version(env!("CARGO_PKG_VERSION"))? {
+        return Err("No newer release".into());
+    }
+    let c = client()?;
+    let data: Value = c
+        .get("https://api.github.com/repos/riyzz-dev/Nusantara-Forge/releases/latest")
+        .timeout(Duration::from_secs(20))
+        .send()
+        .and_then(|r| r.error_for_status())
+        .map_err(err)?
+        .json()
+        .map_err(err)?;
+    let tag = format!("v{requested}");
+    if data["tag_name"] != tag
+        || data["draft"] != false
+        || data["prerelease"] != false
+        || data["immutable"] != true
+    {
+        return Err(
+            "Perlu rilis Stable immutable. Gunakan GitHub Releases atau sumber bertanda tangan."
+                .into(),
+        );
+    }
+    let name = format!("Nusantara-Forge-Portable-{requested}-x64.zip");
+    let url =
+        format!("https://github.com/riyzz-dev/Nusantara-Forge/releases/download/{tag}/{name}");
+    let asset = data["assets"]
+        .as_array()
+        .and_then(|a| {
+            a.iter().find(|x| {
+                x["name"] == name && x["browser_download_url"] == url && x["state"] == "uploaded"
+            })
+        })
+        .ok_or("Missing portable package")?;
+    let sha = asset["digest"]
+        .as_str()
+        .and_then(|v| v.strip_prefix("sha256:"))
+        .ok_or("Missing GitHub SHA-256")?;
+    hex::<32>(sha)?;
+    let size = asset["size"]
+        .as_u64()
+        .filter(|v| (1024..=64_000_000).contains(v))
+        .ok_or("Invalid size")?;
+    let plan = json!({"version":requested,"sha256":sha,"size":size,"id":asset["id"]});
+    let Some(approved) = expected else {
+        return Ok(plan);
+    };
+    if approved != plan {
+        return Err("Release changed".into());
+    }
+    let _lock = ACTIVE
+        .try_write()
+        .map_err(|_| "Close active sessions first")?;
+    let _port = port()?;
+    let mut input = c
+        .get(url)
+        .send()
+        .and_then(|r| r.error_for_status())
+        .map_err(err)?
+        .take(size + 1);
+    let mut bytes = Vec::with_capacity(size as usize);
+    let mut buf = [0u8; 65536];
+    let start = Instant::now();
+    loop {
+        let n = input.read(&mut buf).map_err(err)?;
+        if n == 0 {
+            break;
+        }
+        bytes.extend_from_slice(&buf[..n]);
+        let _ = app.emit(
+            "forge-progress",
+            json!([
+                bytes.len(),
+                size,
+                bytes.len() as f64 / start.elapsed().as_secs_f64().max(0.001)
+            ]),
+        );
+    }
+    if bytes.len() as u64 != size || format!("{:x}", Sha256::digest(&bytes)) != sha {
+        return Err("GitHub SHA-256 mismatch".into());
+    }
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(err)?;
+    let entry = zip.by_name("Nusantara-Forge.exe").map_err(err)?;
+    let length = entry.size();
+    if !(1024..=120_000_000).contains(&length) {
+        return Err("Invalid executable size".into());
+    }
+    let mut binary = Vec::new();
+    entry
+        .take(length + 1)
+        .read_to_end(&mut binary)
+        .map_err(err)?;
+    if binary.len() as u64 != length || !binary.starts_with(b"MZ") {
+        return Err("Invalid Windows package".into());
+    }
+    let path = exe()?;
+    let tmp = side(&path, ".next");
+    if tmp.is_symlink() {
+        return Err("Invalid update target".into());
+    }
+    let mut out = fs::File::create(tmp).map_err(err)?;
+    out.write_all(&binary).map_err(err)?;
+    out.sync_all().map_err(err)?;
+    drop(out);
+    install_verified(app, path, format!("{:x}", Sha256::digest(&binary)))
+}
+#[tauri::command]
+pub async fn official_package(
+    app: AppHandle,
+    requested: String,
+    expected: Option<Value>,
+) -> Res<Value> {
+    tauri::async_runtime::spawn_blocking(move || official(app, requested, expected))
+        .await
+        .map_err(err)?
 }

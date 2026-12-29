@@ -50,6 +50,39 @@ export function useUpdates(t: (a: string, b: string) => string) {
   const valid =
     publicOnly ||
     (/^[0-9a-f]{64}$/i.test(cfg.key) && !!(cfg.local ? cfg.folder : cfg.repo));
+  async function installOfficial() {
+    if (busy || !publicOnly || !announced) return;
+    work("check");
+    msg("");
+    report([0, 0, 0]);
+    try {
+      const expected = await invoke<
+        Pick<Manifest, "sha256" | "size" | "version">
+      >("official_package", { requested: announced, expected: null });
+      if (
+        !(await confirm(
+          t(
+            "Pasang dari rilis GitHub resmi yang dikunci? Forge memeriksa SHA-256 GitHub. Paket ini tidak memakai tanda tangan pembaruan Forge. Tutup sesi lain dan simpan pekerjaan sebelum mulai ulang.",
+            "Install from an immutable official GitHub release? Forge checks the GitHub SHA-256. This package has no Forge update signature. Close sessions and save your work before restart.",
+          ) +
+            "\nriyzz-dev/Nusantara-Forge · " +
+            expected.version +
+            " · " +
+            mb(expected.size) +
+            " MiB\nSHA-256 " +
+            expected.sha256,
+          { kind: "warning" },
+        ))
+      )
+        return;
+      work("install");
+      await invoke("official_package", { requested: announced, expected });
+    } catch (e) {
+      msg(String(e));
+    } finally {
+      work("");
+    }
+  }
   async function check(install = false) {
     if (!valid || busy) return;
     const expected = install ? release : null;
@@ -74,7 +107,7 @@ export function useUpdates(t: (a: string, b: string) => string) {
         if (install) return;
         const version = await invoke<string>("official_release");
         const latest = version.split(".").map(Number);
-        const current = "0.3.0".split(".").map(Number);
+        const current = "0.3.1".split(".").map(Number);
         const different = latest.findIndex((n, i) => n !== current[i]);
         const newer =
           version && different >= 0 && latest[different] > current[different];
@@ -87,7 +120,10 @@ export function useUpdates(t: (a: string, b: string) => string) {
                   "Versi baru tersedia di GitHub.",
                   "A new release is available on GitHub.",
                 )
-              : t("Kamu sudah memakai versi terbaru.", "You are up to date."),
+              : t(
+                  "Tidak ada rilis Stable yang lebih baru.",
+                  "No newer Stable release.",
+                ),
         );
         return;
       }
@@ -142,7 +178,7 @@ export function useUpdates(t: (a: string, b: string) => string) {
       <section>
         <div className="row">
           <ShieldCheck />
-          <strong>Nusantara Forge　0.3.0 Alpha</strong>
+          <strong>Nusantara Forge　0.3.1 Alpha</strong>
           <div className="fill" />
           <small>Windows x64</small>
         </div>
@@ -162,10 +198,20 @@ export function useUpdates(t: (a: string, b: string) => string) {
           <>
             <p>
               {t(
-                "Cek versi resmi langsung dari GitHub. Untuk pemasangan otomatis, gunakan kunci publik tepercaya.",
-                "Check GitHub for official versions. Automatic installation requires a trusted public key.",
+                "Pembaruan langsung tersedia untuk rilis Stable resmi yang dikunci di GitHub. Alpha dan Beta diperiksa terpisah melalui GitHub Releases.",
+                "In-app upgrades require immutable official Stable releases. Browse Alpha and Beta on GitHub Releases.",
               )}
             </p>
+            {announced && (
+              <button
+                className="white"
+                disabled={!!busy}
+                onClick={installOfficial}
+              >
+                <Download />
+                {t("Periksa & pasang", "Review & install")} v{announced}
+              </button>
+            )}
             <button
               onClick={() =>
                 invoke("open_releases").catch((e) => msg(String(e)))

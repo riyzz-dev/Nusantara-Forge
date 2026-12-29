@@ -12,8 +12,10 @@ with sync_playwright() as p:
  page.on("pageerror",lambda e: errors.append(str(e)))
  page.add_init_script("""localStorage.seen='1';window.isTauri=true;window.__TAURI_EVENT_PLUGIN_INTERNALS__={unregisterListener:()=>{}};window.calls=[];window.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async(c,x)=>{
  calls.push([c,x]);
- if(c==='official_release')return '0.3.0';
- if(c==='upgrade')return {newer:true,manifest:{version:'0.3.1',size:1048576,sha256:'a'.repeat(64)}};
+ if(c==='ai_assets')return {engine:false,model:false,dir:'ForgeAI',cpu:2,ram:4096,free:2048,partial:0}
+ if(c==='ai_ask')return 'Test answer'
+ if(c==='official_release')return '0.3.1';
+ if(c==='upgrade')return {newer:true,manifest:{version:'0.3.2',size:1048576,sha256:'a'.repeat(64)}};
  if(c==='driver_action'){
   if(x.action==='scan')return [{name:'Infinix',id:'TEST',code:28,signed:false}];
   if(x.action==='updates')return [{title:'USB test',id:'GUID',size:1024,accepted:true}];
@@ -24,7 +26,7 @@ with sync_playwright() as p:
  if(c==='execute'&&x.args.join(' ')==='shell pm list packages')return 'package:org.example.app';
  if(c==='locate')return 'C:/tools/'+x.name+'.exe';
  if(c==='execute'&&x.args[0]==='devices'&&x.name==='fastboot'&&window.failFB)throw 'driver unavailable';
- if(c==='execute'&&x.args[0]==='devices')return x.name==='fastboot'?'TEST123 fastboot':'PHONE device model:Android\\nREC sideload';
+ if(c==='execute'&&x.args[0]==='devices')return x.name==='fastboot'?'TEST123 fastboot':'PHONE device model:Infinix_X6882\\nREC sideload';
  if(c==='plugin:dialog|open')return x.options?.directory?'C:/images':window.file||'C:/images/boot.img';
  if(c==='plugin:dialog|message')return window.yes?'Ok':'Cancel';
  if(c==='flash_image')return {serial:x.serial,product:'DEMO',target:'boot_b',length:8388608,capacity:67108864,tool:'C:/tools/fastboot.exe',sha:'a'.repeat(64)};
@@ -36,9 +38,56 @@ with sync_playwright() as p:
  page.wait_for_selector('header select option[value="fastbootTEST123"]',state='attached')
  for w,h in [(1080,680),(800,540)]:
   page.set_viewport_size({"width":w,"height":h})
-  for i in range(12):
+  for i in range(13):
    page.locator('aside button').nth(i).click()
    assert page.locator('article').evaluate('e=>e.scrollWidth<=e.clientWidth'),(i,w)
+ page.locator('header select').select_option('adbPHONE')
+ click("Ringkasan")
+ page.wait_for_selector(".phone-brand[alt='Infinix']")
+ click("Driver Manager")
+ page.wait_for_function("document.querySelectorAll('.vendor-mark').length===11 && [...document.querySelectorAll('.vendor-mark')].every(x=>x.complete&&x.naturalWidth>0)")
+ page.locator("aside button[title='Forge AI']").click()
+ click("ADB unauthorized")
+ page.get_by_text("ADB · Unauthorized",exact=True).wait_for()
+ assert not page.evaluate("calls.some(([c])=>c==='ai_ask')")
+ click("Pengaturan")
+ page.locator('input[placeholder^="https://"]').fill('https://example.invalid/v1/chat/completions')
+ page.locator('input[placeholder="Model ID"]').fill('test-model')
+ page.locator('input[placeholder="API key"]').fill('private-test')
+ click("Diagnosis")
+ page.locator('.ai-input select').select_option("online")
+ page.locator('.ai-input textarea').fill("cek masalahku PHONE abc@mail.test 192.168.5.6")
+ page.locator('button[title=Kirim]').click()
+ page.locator('.ai-review').wait_for()
+ assert not page.evaluate("calls.some(([c])=>c==='ai_ask')")
+ safe=page.locator('.ai-review textarea').input_value()
+ assert not any(x in safe for x in ['PHONE','abc@mail.test','192.168.5.6'])
+ click("Batal")
+ assert not page.evaluate("calls.some(([c])=>c==='ai_ask')")
+ page.locator('button[title=Kirim]').click()
+ click("Kirim ke server")
+ page.get_by_text("Test answer",exact=True).wait_for()
+ assert page.evaluate("calls.filter(([c])=>c==='ai_ask').length===1")
+ assert page.evaluate("!JSON.stringify(localStorage).match(/masalahku|private-test|Test answer/)")
+ page.locator('button[title=Floating]').click()
+ page.wait_for_selector('.forge-ai.floating')
+ page.locator('button[title=Sidebar]').click()
+ page.wait_for_selector('.forge-ai.right')
+ page.locator('button[title="Close AI"]').click()
+ page.locator("aside button[title='Forge AI']").click()
+ assert page.locator('.exchange').count()==0
+ click("Panduan")
+ click("Lanjut")
+ page.get_by_text('Periksa USB',exact=True).wait_for()
+ click("Diagnosis")
+ page.locator(".ai-input select").select_option("auto")
+ page.locator('input[type=file]').set_input_files({"name":"test.log","mimeType":"text/plain","buffer":b"insufficient_storage"})
+ page.locator('.ai-input summary').wait_for()
+ page.locator('button[title=Kirim]').click()
+ click("Isi terminal tanpa menjalankan")
+ assert page.locator("article form input").input_value()=="shell df -h /data"
+ assert not page.evaluate("calls.some(([c,x])=>c==='execute'&&x.args.join(' ')==='shell df -h /data')")
+ print("PASS brand SVGs, AI offline checks, staged diagnostic, chat privacy, consent and redaction, panels and tutorial")
  click('Unduhan')
  assert page.locator('button:disabled').filter(has_text='Dipakai').count()==2
  page.locator('header select').select_option('adbPHONE')
@@ -107,7 +156,7 @@ with sync_playwright() as p:
  page.reload()
  page.wait_for_function("calls.some(([c])=>c==='upgrade')")
  page.wait_for_selector("header .newRelease")
- assert '0.3.1' in page.locator("header .newRelease").inner_text()
+ assert '0.3.2' in page.locator("header .newRelease").inner_text()
  page.locator('aside button[title="Pembaruan"]').click()
  click('Reset')
  assert page.evaluate('!localStorage.forgeSource')

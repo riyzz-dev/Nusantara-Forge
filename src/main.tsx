@@ -1,3 +1,6 @@
+import { Ask, useAI } from "./ForgeAI";
+import { BrainCircuit } from "lucide-react";
+import { BrandMark } from "./Tools";
 import {
   record,
   History,
@@ -54,6 +57,7 @@ const icons = [
   CloudDownload,
   Usb,
   HistoryIcon,
+  BrainCircuit,
 ];
 const native = isTauri();
 const query = (name: string, serial: string, args: string[], output?: string) =>
@@ -97,6 +101,7 @@ function App() {
     t("Pembaruan", "Updates"),
     "Driver Manager",
     t("Riwayat", "History"),
+    "Forge AI",
   ];
   const [page, go] = useState(0),
     [small, collapse] = useState(false),
@@ -366,7 +371,15 @@ function App() {
             : fit === "fit"
               ? [
                   "--window-width=" +
-                    Math.max(240, virtual ? width : Math.floor(width * 0.68)),
+                    Math.max(
+                      240,
+                      virtual
+                        ? width
+                        : Math.min(
+                            width,
+                            Math.floor(((h - 98) * scale * 9) / 16),
+                          ),
+                    ),
                   "--window-height=" +
                     Math.max(
                       180,
@@ -381,6 +394,7 @@ function App() {
         ...(fps ? ["--max-fps=" + fps] : []),
         ...(sound ? [] : ["--no-audio"]),
         ...(pad ? ["--gamepad=uhid"] : []),
+        ...(onTop && (pkg || fit !== "full") ? ["--always-on-top"] : []),
       ];
       if (record) {
         const target = await save({ defaultPath: "Forge.mp4" });
@@ -465,6 +479,7 @@ function App() {
         append((await run(args)) || "✓");
       } catch (e) {
         append(String(e));
+        msg(String(e));
       }
     });
   }
@@ -486,6 +501,18 @@ function App() {
     );
   }
   const updates = useUpdates(t);
+  const ai = useAI({
+    t,
+    page,
+    go,
+    titles,
+    serial: sn,
+    state: device?.state || "",
+    mode,
+    info,
+    stage: input,
+  });
+  const [onTop, pinWindow] = useState(false);
   const metrics = [
     [t("Baterai", "Battery"), info.battery, "%"],
     [t("Suhu baterai", "Battery temp"), info.temperature, "°C"],
@@ -503,12 +530,13 @@ function App() {
   return (
     <div className={"app " + (small ? "mini " : "") + (motion ? "" : "still")}>
       {updates.overlay}
+      {page !== 12 && ai.ui}
       <aside>
         <div className="brand">
           <b>N</b>
           <strong>Nusantara Forge</strong>
         </div>
-        {[0, 1, 2, 3, 4, 5, 8, 10, 6, 11, 9, 7].map((i) => {
+        {[0, 1, 12, 2, 3, 4, 5, 8, 10, 6, 11, 9, 7].map((i) => {
           const v = titles[i];
           const Icon = icons[i];
           return (
@@ -537,7 +565,7 @@ function App() {
         <footer>
           <b>R</b>
           <span>
-            Riyzz<small>v0.3.0 Alpha</small>
+            Riyzz<small>v0.3.1 Alpha</small>
           </span>
         </footer>
       </aside>
@@ -558,13 +586,17 @@ function App() {
             </button>
           )}
           <div className="fill" />
+          <button title="Forge AI" onClick={ai.open}>
+            <BrainCircuit />
+          </button>
           <select value={selected} onChange={(e) => select(e.target.value)}>
             <option value="">
               {t("Pilih perangkat", "Select device")} ({all.length})
             </option>
             {all.map((d) => (
               <option key={d.mode + d.id} value={d.mode + d.id}>
-                {d.name} · {d.id} · {d.state}
+                {d.name !== d.id ? d.name + " · " : ""}
+                {d.id} · {d.state}
               </option>
             ))}
           </select>
@@ -593,12 +625,14 @@ function App() {
                 {t("Pindai sebagian gagal", "Partial scan failure")}
               </strong>
               <p>{scanError}</p>
+              <Ask s={scanError} />
               <button onClick={() => task(scan)}>
                 {t("Coba lagi", "Retry")}
               </button>
             </section>
           )}
-          {page !== 0 && <h1>{titles[page]}</h1>}
+          {page === 12 && ai.ui}
+          {page !== 12 && page !== 0 && <h1>{titles[page]}</h1>}
           {page > 0 && page < 6 && !adb && (
             <section className="row">
               <Usb />
@@ -614,7 +648,13 @@ function App() {
                 <div className="rings">
                   <div className="phone">
                     <i />
-                    <strong>N</strong>
+                    <BrandMark
+                      model={[
+                        info["ro.product.manufacturer"],
+                        info["ro.product.brand"],
+                        model,
+                      ].join(" ")}
+                    />
                   </div>
                 </div>
                 <small>
@@ -670,6 +710,10 @@ function App() {
                   ) : (
                     connect
                   )}
+                  {device &&
+                    ["offline", "unauthorized"].includes(device.state) && (
+                      <Ask s={device.state} />
+                    )}
                   <button onClick={() => task(scan)}>
                     <RefreshCw />
                     {t("Pindai ulang", "Rescan")}
@@ -823,6 +867,12 @@ function App() {
                       </option>
                     ))}
                   </select>
+                  <button
+                    aria-pressed={onTop}
+                    onClick={() => pinWindow(!onTop)}
+                  >
+                    {t("Selalu di atas", "Always on top")} {onTop ? "✓" : "–"}
+                  </button>
                   <button onClick={() => audio(!sound)}>
                     Audio {sound ? "✓" : "–"}
                   </button>
@@ -1022,6 +1072,7 @@ function App() {
                 <SquareTerminal />
                 {mode} / {sn || "—"}
                 <div className="fill" />
+                <Ask s={cmd || logs[key]?.at(-1) || ""} />
                 <button onClick={() => log({ ...logs, [key]: [] })}>
                   Clear
                 </button>
@@ -1212,6 +1263,7 @@ function App() {
                   {t("Cek ulang", "Rescan")}
                 </button>
               </div>
+              {ai.downloads}
               {resources.map((id, i) => (
                 <section key={id}>
                   <div className="row">
@@ -1305,6 +1357,7 @@ function App() {
           {page === 11 && <History t={t} />}
           {page === 8 && (
             <Flash
+              codename={info["ro.product.device"] || ""}
               key={selected + device?.state}
               serial={fb ? sn : ""}
               sideload={device?.state === "sideload" ? sn : ""}
@@ -1313,6 +1366,13 @@ function App() {
           )}
           {page === 7 && (
             <section>
+              <h3>Forge AI</h3>
+              <p>
+                {t(
+                  "Pilih Forge AI → Panduan untuk tur fitur. Setelah ada error, klik Forge AI di sebelah log. Diagnosis dasar siap tanpa akun. Model lokal ada di Unduhan. Jangan kirim data rahasia ke server.",
+                  "Open Forge AI → Guide for a tour. Select Forge AI by an error to diagnose it offline. Get the optional model in Downloads. Keep sensitive data off servers.",
+                )}
+              </p>
               <h3>{t("Mulai dari sini", "Getting started")}</h3>
               <p>
                 {t(
@@ -1378,6 +1438,7 @@ function App() {
             {status !== "…" && (
               <>
                 <CopyLog s={status} t={t} />
+                <Ask s={status} />
                 {/error|fail|denied|offline|unauthorized|not found|locked|mismatch|disconnected|gagal/i.test(
                   status,
                 ) && <p>{explain(status, t)}</p>}

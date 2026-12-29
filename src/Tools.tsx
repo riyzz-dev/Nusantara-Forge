@@ -1,3 +1,5 @@
+import { Ask } from "./ForgeAI";
+import { diagnose } from "./diagnosis";
 import React, { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -86,6 +88,8 @@ export function History({ t }: { t: T }) {
   );
 }
 export function explain(s: string, t: T) {
+  const finding = diagnose(s, t);
+  if (finding) return finding.advice;
   if (/unauthorized/i.test(s))
     return t(
       "Buka kunci HP dan izinkan debugging USB untuk PC ini.",
@@ -253,6 +257,16 @@ const catalog = [
   ["huawei", "Huawei", "USB", "12d1|huawei"],
   ["oem", "Android OEM", "Android Developers", "^$"],
 ];
+export function BrandMark({ model }: { model: string }) {
+  const k = catalog.find(
+    (x) => x[0] !== "windows" && new RegExp(x[3], "i").test(model),
+  );
+  return k ? (
+    <img className="phone-brand" src={"/brands/" + k[0] + ".svg"} alt={k[1]} />
+  ) : (
+    <strong>N</strong>
+  );
+}
 export function Drivers({ model, t }: { model: string; t: T }) {
   const [usb, devices] = useState<UsbDevice[]>([]),
     [id, choose] = useState(""),
@@ -465,6 +479,9 @@ export function Drivers({ model, t }: { model: string; t: T }) {
             {t("Pasang / pulihkan INF", "Install / restore INF")}
           </button>
         </div>
+        {current?.code !== 0 && current && (
+          <Ask s={"USB · Code " + current.code} />
+        )}
         {offers.map((u) => (
           <section key={u.id}>
             <strong>{u.title}</strong>
@@ -490,6 +507,7 @@ export function Drivers({ model, t }: { model: string; t: T }) {
             <strong>{error ? explain(result, t) : ""}</strong>
             <p>{result}</p>
             <CopyLog s={result} t={t} />
+            {error && <Ask s={result} />}
           </div>
         )}
       </section>
@@ -506,9 +524,11 @@ export function Drivers({ model, t }: { model: string; t: T }) {
           .map(([key, name, detail, re]) => (
             <section key={key}>
               <div className="row">
-                <span className="monogram">
-                  {name.slice(0, 2).toUpperCase()}
-                </span>
+                <img
+                  className="vendor-mark"
+                  src={"/brands/" + key + ".svg"}
+                  alt={name}
+                />
                 <div>
                   <strong>{name}</strong>
                   <small>{detail}</small>
