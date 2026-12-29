@@ -125,7 +125,20 @@ function App() {
       msg(String(e));
     }
   }
-  async function scan() {
+  const [scanError, warning] = useState(""),
+    [scanning, scanningNow] = useState(false);
+  const scanJob = React.useRef<Promise<void> | null>(null);
+  function scan() {
+    if (!scanJob.current) {
+      scanningNow(true);
+      scanJob.current = discover().finally(() => {
+        scanJob.current = null;
+        scanningNow(false);
+      });
+    }
+    return scanJob.current;
+  }
+  async function discover() {
     if (!native) return;
     const found: Record<string, string> = {};
     await Promise.all(
@@ -136,27 +149,33 @@ function App() {
       }),
     );
     installed(found);
+    const failures: string[] = [];
     const rows = (
       await Promise.all(
-        ["adb", "fastboot"].map(async (name) =>
-          found[name]
-            ? parse(
-                await query(
-                  name,
-                  "",
-                  name === "adb" ? ["devices", "-l"] : ["devices"],
-                ),
+        ["adb", "fastboot"].map(async (name) => {
+          if (!found[name]) return [];
+          try {
+            return parse(
+              await query(
                 name,
-              )
-            : [],
-        ),
+                "",
+                name === "adb" ? ["devices", "-l"] : ["devices"],
+              ),
+              name,
+            );
+          } catch (e) {
+            failures.push(name + ": " + String(e).slice(0, 300));
+            return [];
+          }
+        }),
       )
     ).flat();
+    warning(failures.join(" · "));
     list(rows);
     select((prev) =>
       rows.some((x) => x.mode + x.id === prev)
         ? prev
-        : rows.length === 1
+        : !prev && rows.length === 1
           ? rows[0].mode + rows[0].id
           : "",
     );
@@ -169,6 +188,15 @@ function App() {
       listener.then((off) => off());
     };
   }, []);
+  useEffect(() => {
+    if (page !== 0 && page !== 5) return;
+    const refresh = () => {
+      if (!document.hidden && document.hasFocus())
+        void scan().catch((e) => warning(String(e)));
+    };
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [page]);
   useEffect(() => {
     let live = true;
     setInfo({});
@@ -198,7 +226,17 @@ function App() {
           }));
       })
       .catch((e) => msg(String(e)));
+    return () => {
+      live = false;
+    };
+  }, [selected, device?.state]);
+  useEffect(() => {
+    if (!adb || page !== 0) return;
+    let live = true,
+      running = false;
     async function poll() {
+      if (!live || running || document.hidden) return;
+      running = true;
       try {
         const r = await run([
           "shell",
@@ -220,20 +258,29 @@ function App() {
         if (isFinite(ram)) samples((a) => [...a.slice(-39), ram]);
       } catch (e) {
         if (live) {
+          setInfo((i) => ({
+            ...i,
+            battery: "",
+            temperature: "",
+            ram: "",
+            storage: "",
+          }));
           msg(String(e));
-          live = false;
+          void scan().catch((err) => warning(String(err)));
         }
+      } finally {
+        running = false;
       }
     }
     poll();
-    const timer = setInterval(() => {
-      if (live && !document.hidden) poll();
-    }, 6000);
+    const timer = setInterval(poll, 6000);
+    document.addEventListener("visibilitychange", poll);
     return () => {
       live = false;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", poll);
     };
-  }, [selected, device?.state]);
+  }, [selected, device?.state, page]);
   const model = info["ro.product.model"] || device?.name;
   const p = (key: string) => info[key] || "—";
   const [fit, resize] = useState(localStorage.fit || "fit");
@@ -317,7 +364,7 @@ function App() {
     const line = cmd.trim();
     if (!line || !sn) return;
     input("");
-    history((h) => [line, ...h].slice(0, 100));
+    history((h) => [line.slice(0, 4096), ...h].slice(0, 60));
     cursor(0);
     const args =
       line.match(/(?:[^\s"]+|"[^"]*")+/g)?.map((v) => v.replaceAll('"', "")) ||
@@ -339,10 +386,16 @@ function App() {
     task(async () => {
       if (!(await confirm(mode + "  •  " + sn + "\n" + line))) return;
       const append = (s: string) =>
-        log((prev) => ({
-          ...prev,
-          [key]: [...(prev[key] || []).slice(-60), s],
-        }));
+        log((prev) => {
+          const chunk = s.length > 65536 ? s.slice(0, 65536) + "\n…" : s;
+          const lines = [...(prev[key] || []).slice(-59), chunk];
+          let size = lines.reduce((n, v) => n + v.length, 0);
+          while (size > 262144) size -= lines.shift()!.length;
+          const other = Object.entries(prev)
+            .filter(([k]) => k !== key)
+            .slice(-3);
+          return { ...Object.fromEntries(other), [key]: lines };
+        });
       append("❯ " + line);
       try {
         append((await run(args)) || "✓");
@@ -420,7 +473,7 @@ function App() {
         <footer>
           <b>R</b>
           <span>
-            Riyzz<small>v0.2.1 Alpha</small>
+            Riyzz<small>v0.2.2 Alpha</small>
           </span>
         </footer>
       </aside>
@@ -451,7 +504,12 @@ function App() {
               </option>
             ))}
           </select>
-          <button title="Scan" onClick={() => task(scan)}>
+          <button
+            disabled={scanning}
+            className={scanning ? "scanning" : ""}
+            title="Scan"
+            onClick={() => task(scan)}
+          >
             <RefreshCw />
           </button>
           <button
@@ -465,6 +523,17 @@ function App() {
           </button>
         </header>
         <article key={page}>
+          {scanError && (
+            <section role="alert" className="scanError">
+              <strong>
+                {t("Pindai sebagian gagal", "Partial scan failure")}
+              </strong>
+              <p>{scanError}</p>
+              <button onClick={() => task(scan)}>
+                {t("Coba lagi", "Retry")}
+              </button>
+            </section>
+          )}
           {page !== 0 && <h1>{titles[page]}</h1>}
           {page > 0 && page < 6 && !adb && (
             <section className="row">
@@ -499,16 +568,40 @@ function App() {
                       p("ro.product.cpu.abi") +
                       "　/　" +
                       sn
-                    : t(
-                        "Gunakan kabel USB atau debugging nirkabel.",
-                        "Use a USB cable or wireless debugging.",
-                      )}
+                    : fb
+                      ? t(
+                          "Fastboot terhubung · periksa partisi sebelum menulis.",
+                          "Fastboot connected · review partitions before writing.",
+                        )
+                      : device?.state === "unauthorized"
+                        ? t(
+                            "Buka kunci HP dan setujui USB debugging, lalu pindai ulang.",
+                            "Unlock the phone and allow USB debugging, then rescan.",
+                          )
+                        : device?.state === "offline"
+                          ? t(
+                              "Periksa kabel atau Wi-Fi lalu pindai ulang.",
+                              "Check USB or Wi-Fi and rescan.",
+                            )
+                          : all.length > 1 && !device
+                            ? t(
+                                "Pilih serial perangkat di bagian atas.",
+                                "Select a device serial above.",
+                              )
+                            : t(
+                                "Gunakan kabel USB atau debugging nirkabel.",
+                                "Use a USB cable or wireless debugging.",
+                              )}
                 </p>
                 <div className="row">
                   {adb ? (
                     <button className="white" onClick={() => screen(false)}>
                       <Monitor />
                       Mirror
+                    </button>
+                  ) : fb ? (
+                    <button className="white" onClick={() => go(8)}>
+                      Flash Image <ArrowUpRight />
                     </button>
                   ) : (
                     connect
@@ -519,6 +612,22 @@ function App() {
                   </button>
                 </div>
               </div>
+              {adb && (
+                <div className="deviceLine">
+                  <span>
+                    {sn.includes(":") ? "Wi-Fi" : "ADB"} · {sn}
+                  </span>
+                  <span>
+                    {info["ro.soc.model"] || info["ro.board.platform"] || "—"}
+                  </span>
+                  <span>
+                    Slot{" "}
+                    {info["ro.boot.slot_suffix"]
+                      ?.replace("_", "")
+                      .toUpperCase() || "—"}
+                  </span>
+                </div>
+              )}
               <div className="metrics">
                 {metrics.map(([k, v, u]) => (
                   <section key={k}>

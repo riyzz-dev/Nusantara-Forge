@@ -455,3 +455,43 @@ article section > .row {
 .mini aside button small {
   display: none;
 }
+.deviceLine {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 15px;
+  color: #bec0c7;
+  font-size: 12px;
+  font-family: Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+.scanError {
+  border-left: 3px solid #b1b4b8;
+  padding: 14px;
+}
+.scanError p {
+  margin: 6px 0 10px;
+}
+.scanning svg {
+  animation: scanning 0.9s linear infinite;
+}
+@keyframes scanning {
+  to {
+    transform: rotate(360deg);
+  }
+}
+header select {
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  header {
+    gap: 4px;
+  }
+  header button {
+    padding: 7px;
+  }
+  .newRelease {
+    font-size: 11px;
+  }
+}

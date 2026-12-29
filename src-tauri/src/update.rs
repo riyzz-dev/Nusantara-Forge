@@ -8,7 +8,7 @@ fn client() -> Res<reqwest::blocking::Client> {
         .https_only(true)
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(300))
-        .user_agent("NusantaraForge/0.2.1")
+        .user_agent("NusantaraForge/0.2.2")
         .build()
         .map_err(err)
 }
@@ -168,4 +168,34 @@ pub fn helper() -> bool {
         let _ = fs::write(side(&p, ".update-status"), e);
     }
     true
+}
+
+// A public release may be announced even before the publisher configures signing.
+// This read-only check never supplies an executable to the installer.
+#[tauri::command]
+pub async fn official_release() -> R {
+    tauri::async_runtime::spawn_blocking(|| {
+        let response = client()?
+            .get("https://api.github.com/repos/riyzz-dev/Nusantara-Forge/releases/latest")
+            .timeout(Duration::from_secs(18))
+            .send()
+            .map_err(err)?;
+        if response.status().as_u16() == 404 {
+            return Ok(String::new());
+        }
+        let data: Value = response.error_for_status().map_err(err)?.json().map_err(err)?;
+        let tag = data["tag_name"].as_str().ok_or("Missing release tag")?;
+        let value = tag.strip_prefix('v').unwrap_or(tag);
+        version(value)?;
+        Ok(value.to_owned())
+    })
+    .await
+    .map_err(err)?
+}
+#[tauri::command]
+pub fn open_releases() -> R {
+    Command::new(Path::new(&std::env::var("SystemRoot").map_err(err)?).join("explorer.exe"))
+        .arg("https://github.com/riyzz-dev/Nusantara-Forge/releases")
+        .spawn().map_err(err)?;
+    Ok(String::new())
 }

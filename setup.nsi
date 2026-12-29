@@ -1,6 +1,6 @@
 Unicode True
-Name "Nusantara Forge 0.2.1 Alpha"
-OutFile "../Nusantara-Forge-Setup-0.2.1-x64.exe"
+Name "Nusantara Forge 0.2.2 Alpha"
+OutFile "../Nusantara-Forge-Setup-0.2.2-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\Nusantara Forge"
 RequestExecutionLevel user
 Icon "src-tauri/icons/icon.ico"

@@ -12,8 +12,10 @@ with sync_playwright() as p:
  page.on("pageerror",lambda e: errors.append(str(e)))
  page.add_init_script("""localStorage.seen='1';window.isTauri=true;window.calls=[];window.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async(c,x)=>{
  calls.push([c,x]);
- if(c==='upgrade')return {newer:true,manifest:{version:'0.2.2',size:1048576,sha256:'a'.repeat(64)}};
+ if(c==='official_release')return '0.2.2';
+ if(c==='upgrade')return {newer:true,manifest:{version:'0.2.3',size:1048576,sha256:'a'.repeat(64)}};
  if(c==='locate')return 'C:/tools/'+x.name+'.exe';
+ if(c==='execute'&&x.args[0]==='devices'&&x.name==='fastboot'&&window.failFB)throw 'driver unavailable';
  if(c==='execute'&&x.args[0]==='devices')return x.name==='fastboot'?'TEST123 fastboot':'PHONE device model:Android';
  if(c==='plugin:dialog|open')return 'C:/images/boot.img';
  if(c==='plugin:dialog|message')return 'Cancel';
@@ -53,6 +55,9 @@ with sync_playwright() as p:
  page.wait_for_function("calls.some(([c])=>c==='plugin:dialog|message')")
  assert page.evaluate("calls.filter(([c])=>c==='flash_image').length===1")
  page.locator('aside button[title="Pembaruan"]').click()
+ page.wait_for_function("calls.some(([c])=>c==='official_release')")
+ assert not page.evaluate("calls.some(([c])=>c==='upgrade')")
+ page.locator(".updates select").select_option("local")
  assert page.get_by_role("button",name="Simpan & cek").is_disabled()
  click('Pilih folder')
  page.locator('.publicKey').fill('a'*64)
@@ -62,11 +67,19 @@ with sync_playwright() as p:
  page.reload()
  page.wait_for_function("calls.some(([c])=>c==='upgrade')")
  page.wait_for_selector("header .newRelease")
- assert '0.2.2' in page.locator("header .newRelease").inner_text()
+ assert '0.2.3' in page.locator("header .newRelease").inner_text()
  page.locator('aside button[title="Pembaruan"]').click()
  click('Reset')
  assert page.evaluate('!localStorage.forgeSource')
  print("PASS source settings, release alert, cancel install, auto-check and reset")
+ page.evaluate("window.failFB=true")
+ page.locator('button[title="Scan"]').first.click()
+ page.wait_for_selector('.scanError')
+ assert page.locator('header select option[value="adbPHONE"]').count()==1
+ assert page.locator('header select option[value="fastbootTEST123"]').count()==0
+ page.evaluate("window.failFB=false")
+ click("Coba lagi")
+ page.wait_for_selector('.scanError',state='detached')
  assert not errors,errors
  print("PASS navigation, tools, mirror, fullscreen, preflight, cancel")
  b.close()

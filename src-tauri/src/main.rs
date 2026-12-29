@@ -388,7 +388,9 @@ fn main() {
             fetch_tool,
             flash_image,
             update::upgrade,
-            update::forge_ready
+            update::forge_ready,
+            update::official_release,
+            update::open_releases
         ])
         .on_window_event(|_, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {

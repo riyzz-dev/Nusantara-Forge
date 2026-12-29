@@ -1,13 +1,20 @@
-# Nusantara Forge · 0.2.1 Alpha
+# Nusantara Forge · 0.2.2 Alpha
 Riyzz · Windows 10/11 x64 · Rust, Tauri 2, React dan TypeScript
 
 Toolkit Windows untuk ADB, Fastboot, pengelolaan perangkat dan Android Desktop berbasis scrcpy. Flash Image masih eksperimental.
 
 [Build Windows](https://github.com/riyzz-dev/Nusantara-Forge/actions) · [Rilis](https://github.com/riyzz-dev/Nusantara-Forge/releases)
 
-Sumber pembaruan GitHub yang dituju adalah `riyzz-dev/Nusantara-Forge`. Fitur ini memerlukan rilis publik dengan manifest bertanda tangan dan kunci publik tepercaya.
+Sumber pembaruan GitHub yang dituju adalah `riyzz-dev/Nusantara-Forge`. Versi 0.2.2 memeriksa nomor versi rilis publik saat dibuka. Pilih **Pembaruan → GitHub Releases** untuk membuka unduhan resmi. Pengaturan lama yang tersimpan tetap dipakai. Untuk kembali ke sumber bawaan, gunakan Reset. Untuk berhenti memeriksa saat startup, hapus centang cek otomatis lalu klik Simpan & cek.
 
-## Pindah dari 0.1.0 atau 0.2.0
+## Perubahan 0.2.2
+
+- Pemindaian ADB dan Fastboot ditangani terpisah. Jika salah satu gagal, perangkat dari alat lain tetap terlihat. Buka kembali jendela Ringkasan atau ADB & Fastboot untuk memindai ulang.
+- Ringkasan menampilkan chipset dan slot jika tersedia, serta petunjuk untuk status offline dan unauthorized.
+- Pemantauan berjalan hanya di Ringkasan yang terlihat, dengan satu permintaan aktif per sesi. Pemeriksaan dilanjutkan setelah error sementara. Log terminal dibatasi hingga 60 entri dan 262.144 karakter per perangkat untuk empat perangkat terakhir.
+- Unduhan biasa tersedia melalui GitHub Releases. Instalasi dalam aplikasi hanya untuk rilis dengan manifest bertanda tangan yang lolos pemeriksaan kunci tepercaya. Jangan menggunakan installer sebagai forge-update.exe.
+
+## Pindah dari 0.1.0, 0.2.0 atau 0.2.1
 Tutup Forge dan scrcpy. Untuk portable, ekstrak ZIP baru ke folder baru dan salin folder ForgeData lama ke sebelah EXE baru. Simpan salinan versi lama sampai versi baru berhasil diuji. Untuk installer, gunakan lokasi instalasi sebelumnya. Installer dan portable punya lokasi data berbeda.
 
 Forge mencari executable di folder pilihan tersimpan, direktori data, folder EXE, subfolder platform-tools dan scrcpy, tools, lokasi data lokal, Android SDK, WinGet dan PATH. Deteksi berdasarkan keberadaan file, tidak membuktikan keaslian atau kesehatan binary. Periksa lokasi yang ditampilkan. Untuk instalasi khusus, pilih folder secara manual. Forge tidak memindai seluruh disk. Jika dua executable Platform Tools sudah ada, atau scrcpy tersedia, unduhan terkait dinonaktifkan. Magisk dan KernelSU tetap unduhan APK manual.
@@ -17,7 +24,7 @@ Di Android Desktop, pilih Pas layar (default), Layar penuh, atau Ukuran bawaan, 
 ## Pembaruan mulai 0.2.1
 Versi 0.1.0 dan 0.2.0 perlu diperbarui manual satu kali. Untuk portable, setelah membuat cadangan kamu juga bisa mengekstrak paket portable ke dalam folder lama dan mengganti file aplikasi. Biarkan ForgeData tetap ada. Tidak perlu mengunduh ulang Platform Tools atau scrcpy yang masih tersedia.
 
-Belum ada server rilis bawaan. Tanpa sumber, aplikasi tetap berfungsi. Forge tidak membaca percakapan atau file baru dari ChatGPT.
+Pada versi 0.2.1 belum ada server rilis bawaan. Untuk sumber bertanda tangan, gunakan langkah berikut. Tanpa sumber, aplikasi tetap berfungsi. Forge tidak membaca percakapan atau file baru dari ChatGPT.
 
 1. Buka Pembaruan. Pilih folder lokal yang berisi forge.json dan forge-update.exe dari penerbit tepercaya, atau masukkan pemilik/repo GitHub publik dengan kedua aset tersebut di rilis Latest.
 2. Tempel kunci publik Ed25519 penerbit (64 karakter heksadesimal). Verifikasi kunci lewat saluran tepercaya terpisah. Jangan memasukkan private key atau mengganti kunci atas permintaan file unduhan. Pengaturan ini tersimpan di profil WebView2 per PC. Pilih ulang folder jika huruf drive berubah.
@@ -34,7 +41,7 @@ Untuk setiap rilis baru, naikkan versi di konfigurasi Tauri, Cargo, package.json
 
     node scripts/release.mjs sign "$HOME/forge-private.pem" "src-tauri/target/release/nusantara-forge.exe" release
 
-Gunakan folder release sebagai sumber lokal. Untuk rilis online, unggah forge.json dan forge-update.exe sebagai aset GitHub Releases. Distribusikan isi public.txt lewat saluran tepercaya. Jangan menandatangani installer, ZIP, atau versi lama yang diberi nomor baru. Versi aplikasi harus sama dengan versi manifest dan menyertakan sinyal forge_ready. Script memakai versi src-tauri/tauri.conf.json. Push ke main hanya membuat build. Jika ingin membuat draf lewat GitHub Actions, pemilik repo bisa menyimpan isi PEM di Actions secret FORGE_SIGNING_KEY. Jangan masukkan ke source atau chat. Jalankan Windows x64 dari main secara manual dengan opsi draf. Tinjau hasil sebelum publikasi. Alternatifnya, simpan kunci offline dan tanda tangani secara lokal.
+Gunakan folder release sebagai sumber lokal. Untuk rilis online, unggah forge.json dan forge-update.exe sebagai aset GitHub Releases. Distribusikan isi public.txt lewat saluran tepercaya. Jangan menandatangani installer, ZIP, atau versi lama yang diberi nomor baru. Versi aplikasi harus sama dengan versi manifest dan menyertakan sinyal forge_ready. Script memakai versi src-tauri/tauri.conf.json. Push biasa ke main hanya membuat build. Commit rilis v0.2.2 yang ditandai khusus juga menerbitkan paket unduhan setelah build berhasil. Jika ingin membuat draf lewat GitHub Actions, pemilik repo bisa menyimpan isi PEM di Actions secret FORGE_SIGNING_KEY. Jangan masukkan ke source atau chat. Jalankan Windows x64 dari main secara manual dengan opsi draf. Tinjau hasil sebelum publikasi. Alternatifnya, simpan kunci offline dan tanda tangani secara lokal.
 
 ## Flash Image · eksperimental
 Fitur ini menulis langsung ke partisi perangkat. Belum ada uji penulisan fisik. Gunakan Periksa saja bila tidak yakin. Simpan cadangan data dan image pemulihan dari build persis yang terpasang. Salah image dapat menyebabkan HP tidak bisa boot. Jangan lepas kabel atau matikan PC saat menulis.

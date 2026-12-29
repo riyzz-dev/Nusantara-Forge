@@ -16,12 +16,13 @@ type Manifest = {
   sha256: string;
   signature: string;
 };
+const official = "riyzz-dev/Nusantara-Forge";
 const empty: Config = {
-  repo: "",
+  repo: official,
   folder: "",
   key: "",
   auto: true,
-  local: true,
+  local: false,
 };
 function load(): Config {
   try {
@@ -38,13 +39,17 @@ export function useUpdates(t: (a: string, b: string) => string) {
     [busy, work] = useState(""),
     [progress, report] = useState([0, 0, 0]),
     [result, notice] = useState("");
+  const [announced, announce] = useState("");
+  const publicOnly = !cfg.local && cfg.repo === official && !cfg.key;
   const edit = (v: Partial<Config>) => {
+    announce("");
     set({ ...cfg, ...v });
     available(null);
     msg("");
   };
   const valid =
-    /^[0-9a-f]{64}$/i.test(cfg.key) && !!(cfg.local ? cfg.folder : cfg.repo);
+    publicOnly ||
+    (/^[0-9a-f]{64}$/i.test(cfg.key) && !!(cfg.local ? cfg.folder : cfg.repo));
   async function check(install = false) {
     if (!valid || busy) return;
     const expected = install ? release : null;
@@ -65,6 +70,27 @@ export function useUpdates(t: (a: string, b: string) => string) {
     msg("");
     report([0, 0, 0]);
     try {
+      if (publicOnly) {
+        if (install) return;
+        const version = await invoke<string>("official_release");
+        const latest = version.split(".").map(Number);
+        const current = "0.2.2".split(".").map(Number);
+        const different = latest.findIndex((n, i) => n !== current[i]);
+        const newer =
+          version && different >= 0 && latest[different] > current[different];
+        announce(newer ? version : "");
+        msg(
+          !version
+            ? t("Belum ada rilis publik.", "No public releases yet.")
+            : newer
+              ? t(
+                  "Versi baru tersedia di GitHub.",
+                  "A new release is available on GitHub.",
+                )
+              : t("Kamu sudah memakai versi terbaru.", "You are up to date."),
+        );
+        return;
+      }
       const r = await invoke<{ newer: boolean; manifest: Manifest }>(
         "upgrade",
         {
@@ -102,19 +128,21 @@ export function useUpdates(t: (a: string, b: string) => string) {
   }, []);
   const [done, total, speed] = progress;
   const pct = total ? Math.floor((100 * done) / total) : 0;
-  const badge = release
-    ? "v" + release.version
-    : result === "OK"
-      ? "✓"
-      : result
-        ? "!"
-        : "";
+  const badge = announced
+    ? "v" + announced
+    : release
+      ? "v" + release.version
+      : result === "OK"
+        ? "✓"
+        : result
+          ? "!"
+          : "";
   const content = (
     <div className="updates">
       <section>
         <div className="row">
           <ShieldCheck />
-          <strong>Nusantara Forge　0.2.1 Alpha</strong>
+          <strong>Nusantara Forge　0.2.2 Alpha</strong>
           <div className="fill" />
           <small>Windows x64</small>
         </div>
@@ -130,7 +158,24 @@ export function useUpdates(t: (a: string, b: string) => string) {
                 : result}
           </p>
         )}
-        {release ? (
+        {publicOnly ? (
+          <>
+            <p>
+              {t(
+                "Cek versi resmi langsung dari GitHub. Untuk pemasangan otomatis, gunakan kunci publik tepercaya.",
+                "Check GitHub for official versions. Automatic installation requires a trusted public key.",
+              )}
+            </p>
+            <button
+              onClick={() =>
+                invoke("open_releases").catch((e) => msg(String(e)))
+              }
+            >
+              <Download />
+              GitHub Releases {announced && "· v" + announced}
+            </button>
+          </>
+        ) : release ? (
           <>
             <h2>
               v{release.version} · {mb(release.size)} MB
@@ -247,6 +292,7 @@ export function useUpdates(t: (a: string, b: string) => string) {
             <button
               onClick={() => {
                 localStorage.removeItem("forgeSource");
+                announce("");
                 set(empty);
                 available(null);
                 msg("");
