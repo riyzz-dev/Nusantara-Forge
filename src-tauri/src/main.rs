@@ -107,6 +107,8 @@ fn run(
     } else {
         if !serial.is_empty() {
             cmd.args([if name == "scrcpy" { "--serial" } else { "-s" }, &serial]);
+        } else if name == "scrcpy" && args.len() == 1 && args[0] == "--help" {
+            // Capability discovery does not require a phone.
         } else if !matches!(
             args.first().map(String::as_str),
             Some("devices" | "connect" | "pair" | "version" | "--version" | "disconnect")
@@ -116,7 +118,9 @@ fn run(
         cmd.args(&args);
     }
     if name == "scrcpy" {
-        cmd.env("ADB", tool(&app, "adb")?);
+        if !serial.is_empty() {
+            cmd.env("ADB", tool(&app, "adb")?);
+        }
         cmd.current_dir(tool(&app, &name)?.parent().unwrap());
     }
     let mut child = cmd
@@ -166,7 +170,7 @@ fn run(
         if let Some(s) = child.try_wait().map_err(err)? {
             break s;
         }
-        if name != "scrcpy" && !transfer && start.elapsed().as_secs() > limit {
+        if (name != "scrcpy" || serial.is_empty()) && !transfer && start.elapsed().as_secs() > limit {
             let _ = child.kill();
             let _ = child.wait();
             return Err("Timeout".into());

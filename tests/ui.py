@@ -17,7 +17,7 @@ with sync_playwright() as p:
  if(c==='inspect_local')return {path:x.path,sha:'a'.repeat(64),size:200,kind:'Android boot',entries:[],text:'',hex:'00'}
  if(c==='official_release')return JSON.parse(localStorage.mockRelease||'null');
  if(c==='official_package')return {version:x.requested,size:1048576,sha256:'a'.repeat(64)};
- if(c==='upgrade')return {newer:true,manifest:{version:'0.5.1',size:1048576,sha256:'a'.repeat(64)}};
+ if(c==='upgrade')return {newer:true,manifest:{version:'0.5.2',size:1048576,sha256:'a'.repeat(64)}};
  if(c==='driver_action'){
   if(x.action==='scan')return [{name:'Infinix',id:'TEST',code:28,signed:false}];
   if(x.action==='updates')return [{title:'USB test',id:'GUID',size:1024,accepted:true}];
@@ -129,16 +129,16 @@ with sync_playwright() as p:
  page.locator('header select').select_option('adbPHONE')
  click('Android Desktop')
  click('Mirror')
- page.wait_for_function("calls.some(([c,x])=>c==='execute'&&x.name==='scrcpy')")
- args=page.evaluate("calls.find(([c,x])=>c==='execute'&&x.name==='scrcpy')[1].args")
+ page.wait_for_function("calls.some(([c,x])=>c==='execute'&&x.name==='scrcpy'&&x.serial==='PHONE')")
+ args=page.evaluate("calls.find(([c,x])=>c==='execute'&&x.name==='scrcpy'&&x.serial==='PHONE')[1].args")
  print('Mirror',args)
- assert '--window-height=442' in args
+ assert not any(a.startswith(("--window-width=", "--window-height=")) for a in args)
  page.locator('article select').first.select_option('full')
  click('Virtual display')
  page.wait_for_function("calls.some(([c,x])=>c==='execute'&&x.args.includes('--fullscreen'))")
  click("Muat aplikasi")
  click("org.example.app")
- a=page.evaluate("calls.filter(([c,x])=>c==='execute'&&x.name==='scrcpy').pop()[1].args")
+ a=page.evaluate("calls.filter(([c,x])=>c==='execute'&&x.name==='scrcpy'&&x.serial==='PHONE').pop()[1].args")
  assert '--start-app=org.example.app' in a and '--fullscreen' not in a and '--new-display=1280x720' in a
  page.locator('header select').select_option('fastbootTEST123')
  click('Flash Center')
@@ -195,7 +195,7 @@ with sync_playwright() as p:
  click("Nanti")
  page.wait_for_selector("header .newRelease")
  assert not page.evaluate("calls.some(([c,x])=>c==='upgrade'&&x.expected)")
- assert '0.5.1' in page.locator("header .newRelease").inner_text()
+ assert '0.5.2' in page.locator("header .newRelease").inner_text()
  page.locator('aside button[title="Pembaruan"]').click()
  click('Reset')
  assert page.evaluate('!localStorage.forgeSource')

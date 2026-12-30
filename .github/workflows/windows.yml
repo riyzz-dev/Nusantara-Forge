@@ -34,6 +34,7 @@ jobs:
       - run: rustc --edition 2021 --test src-tauri/src/checks.rs -o checks.exe
       - run: ./checks.exe
       - run: npm ci --legacy-peer-deps
+      - run: node --experimental-strip-types tests/desktop.mjs
       - run: npm run tauri build -- --bundles nsis
       - name: Test online chat policy, firmware and Windows updates
         run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml
@@ -44,7 +45,7 @@ jobs:
           Copy-Item src-tauri/target/release/nusantara-forge.exe portable/Nusantara-Forge.exe
           if (Test-Path src-tauri/target/release/WebView2Loader.dll) { Copy-Item src-tauri/target/release/WebView2Loader.dll portable/ }
           New-Item portable/portable.flag -ItemType File
-          Copy-Item README.md,LICENSE,BRANDS.md,UPDATE-0.5.0.md portable/
+          Copy-Item README.md,LICENSE,BRANDS.md,UPDATE-0.5.1.md portable/
           Compress-Archive portable/* Nusantara-Forge-Portable.zip
       - uses: actions/upload-artifact@v4
         with:
@@ -54,7 +55,7 @@ jobs:
             src-tauri/target/release/bundle/nsis/*.exe
 
   release:
-    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.draft) || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Prepare v0.5.0 Alpha')))
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.draft) || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Prepare v0.5.1 Alpha')))
     needs: windows
     runs-on: windows-latest
     permissions:
@@ -75,7 +76,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $version -ne '0.5.0') { throw "Version mismatch" }
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $version -ne '0.5.1') { throw "Version mismatch" }
           $setup = @(Get-ChildItem artifacts -Recurse -Filter '*.exe')
           if ($setup.Count -ne 1) { throw "Installer missing or ambiguous" }
           Expand-Archive artifacts/Nusantara-Forge-Portable.zip unpacked
@@ -116,7 +117,7 @@ jobs:
             $opts += "--prerelease"
             $tag += "-" + $env:CHANNEL.ToLowerInvariant()
           }
-          $notes = 'UPDATE-0.5.0.md'
+          $notes = 'UPDATE-0.5.1.md'
           if (!(Test-Path release/forge.json)) { Write-Host "No signed manifest. Alpha uses manual distribution." }
           # Refresh only our own generated Alpha draft from the immediately preceding push.
           $repo = $env:GITHUB_REPOSITORY

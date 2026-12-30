@@ -1,0 +1,286 @@
+.desk {
+  --desk-edge: #364440;
+  overflow-wrap: anywhere;
+}
+.desk section {
+  padding: 17px 18px;
+  margin: 12px 0;
+}
+.desk .deskLaunch {
+  background: linear-gradient(120deg, #172620, #182522);
+  border-color: #2a433a;
+}
+.deskDevice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 13px;
+  flex-wrap: wrap;
+}
+.deskDevice small {
+  margin-left: auto;
+}
+.deskDot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #939f9d;
+  flex-shrink: 0;
+}
+.deskDot.ok {
+  background: var(--mint);
+  box-shadow: 0 0 0 4px #8eebae14;
+}
+.deskGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 12px;
+}
+.deskMain {
+  border: 1px solid #436258;
+  border-radius: 12px;
+  background: #233b34;
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  padding: 18px;
+  text-align: left;
+  gap: 14px;
+}
+.deskMain:first-child {
+  background: var(--mint);
+  color: #133b2a;
+  border-color: transparent;
+}
+.deskMain:first-child:hover:not(:disabled) {
+  background: #b9f5d6;
+}
+.deskMain:first-child small {
+  color: #29543e;
+}
+.deskMain > svg:first-child {
+  width: 26px;
+  height: 26px;
+}
+.deskMain > svg:last-child {
+  margin-left: auto;
+}
+.deskMain strong,
+.deskMain small {
+  display: block;
+}
+.deskMain strong {
+  font-weight: 650;
+  font-size: 1.2em;
+  letter-spacing: -0.035em;
+}
+.deskMain small {
+  margin-top: 4px;
+  color: #bbd8cd;
+  font-size: 0.88em;
+}
+.deskCapture {
+  margin-top: 14px;
+}
+.deskCapture small {
+  flex: 1;
+  min-width: 130px;
+}
+.deskCapture button,
+.deskControls button,
+.deskApps button,
+.deskNote button {
+  background: #1a2221;
+  padding: 7px 11px;
+  min-height: 32px;
+  font-size: 0.92em;
+}
+.deskControls .row {
+  gap: 8px;
+}
+.deskControls button[aria-pressed="true"],
+.deskApps button[aria-pressed="true"] {
+  background: #213d31;
+  color: var(--mint);
+  border-color: #366148;
+}
+.deskControls .deskSwitch {
+  position: relative;
+  width: 22px;
+  height: 13px;
+  flex: none;
+  border-radius: 10px;
+  background: #515c58;
+}
+.deskSwitch:after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #c6d2cc;
+}
+.deskControls [aria-pressed="true"] .deskSwitch {
+  background: var(--mint);
+}
+.deskControls [aria-pressed="true"] .deskSwitch:after {
+  background: #12362a;
+  left: auto;
+  right: 2px;
+}
+.deskControls > small {
+  display: block;
+  margin-top: 11px;
+}
+.deskControls label {
+  display: block;
+  min-width: 0;
+  font-size: 0.9em;
+  color: #b4c1bb;
+}
+.deskControls select {
+  display: block;
+  width: 100%;
+  color: #eff6f3;
+  background: #121918;
+  padding: 8px 7px;
+  margin-top: 3px;
+  font-size: 1.08em;
+}
+.deskChoices {
+  display: grid;
+  grid-template-columns: 1.24fr 1.25fr 0.75fr 1fr;
+  gap: 12px;
+  margin: 12px 0 16px;
+}
+.desk summary {
+  cursor: pointer;
+  color: var(--mint);
+  padding: 9px 0;
+}
+.deskControls details {
+  border-top: 1px solid var(--desk-edge);
+  margin: 12px 0 -7px;
+  padding-top: 6px;
+}
+.deskVirtual {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr 1.3fr;
+  gap: 12px;
+  margin: 6px 0 16px;
+  align-items: center;
+}
+.deskShape {
+  display: grid;
+  place-items: center;
+  height: 92px;
+  background: #101916;
+  border-radius: 9px;
+}
+.deskShape span {
+  width: auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 10px;
+  max-width: 114px;
+  max-height: 88px;
+  text-align: center;
+  border: 1px solid #77dfad;
+  border-radius: 5px;
+  color: var(--mint);
+  background: linear-gradient(120deg, #1a3027, #254f40);
+}
+.desk .deskLive {
+  border-left: 3px solid #69c99b;
+}
+.deskLive .row {
+  margin: 9px 0;
+}
+.deskLive p,
+.deskApps p {
+  font-size: 0.94em;
+  margin-bottom: 0;
+}
+.deskApps .appFind {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #101715;
+  color: #b9cbc3;
+  border: 1px solid var(--desk-edge);
+  border-radius: 9px;
+  flex: 1;
+  padding: 0 9px;
+}
+.appFind input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: none;
+  color: white;
+}
+.deskApps p + .row {
+  margin-top: 14px;
+}
+.appEntry {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.appEntry .line {
+  background: none;
+  text-align: left;
+  flex: 1;
+}
+.desk .deskNote,
+.desk .deskWarn {
+  border: 1px solid #42564c;
+  border-radius: 9px;
+  padding: 10px;
+}
+.deskWarn button {
+  margin: 5px;
+}
+.deskHelp {
+  padding: 2px 14px;
+  background: #1b2420;
+  border-radius: 9px;
+}
+@media (max-width: 950px) {
+  .desk .deskMain {
+    gap: 8px;
+    padding: 14px 11px;
+  }
+  .deskMain strong {
+    font-size: 1.05em;
+  }
+  .deskChoices {
+    gap: 7px;
+  }
+  .desk section {
+    padding: 14px;
+  }
+  .deskMain > svg:first-child {
+    width: 21px;
+    height: 21px;
+  }
+}
+@media (max-width: 820px) {
+  .deskMain > svg:last-child {
+    display: none;
+  }
+  .deskChoices {
+    grid-template-columns: 1fr 1fr;
+  }
+  .deskMain small {
+    font-size: 0.83em;
+  }
+  .desk .deskControls button {
+    padding: 7px 9px;
+  }
+}

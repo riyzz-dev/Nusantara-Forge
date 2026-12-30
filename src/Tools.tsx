@@ -6,11 +6,9 @@ import { listen } from "@tauri-apps/api/event";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
 import {
   Copy,
-  ArrowUpRight,
   ExternalLink,
   Download,
   RefreshCw,
-  Monitor,
   Usb,
   ShieldCheck,
   FolderOpen,
@@ -147,78 +145,6 @@ export function CopyLog({ s, t }: { s: string; t: T }) {
       <Copy />
       {label || t("Salin log", "Copy log")}
     </button>
-  );
-}
-export function AppsWindow({
-  serial,
-  t,
-  launch,
-}: {
-  serial: string;
-  t: T;
-  launch: (p: string) => void;
-}) {
-  const [packages, set] = useState<string[]>([]),
-    [q, search] = useState(""),
-    [err, msg] = useState("");
-  async function scan() {
-    msg("…");
-    try {
-      const raw = await invoke<string>("execute", {
-        name: "adb",
-        serial,
-        args: ["shell", "pm", "list", "packages"],
-      });
-      const rows = raw
-        .split(/\r?\n/)
-        .map((x) => x.trim().replace(/^package:/, ""))
-        .filter((x) => /^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$/.test(x));
-      set(rows.sort());
-      msg(rows.length ? "" : t("Daftar kosong", "No packages"));
-    } catch (e) {
-      msg(String(e));
-    }
-  }
-  const rows = packages.filter((p) =>
-    p.toLowerCase().includes(q.toLowerCase()),
-  );
-  return (
-    <section className="panel">
-      <div className="row wrap">
-        <Monitor />
-        <strong>{t("Jendela aplikasi", "App windows")}</strong>
-        <div className="fill" />
-        <button disabled={!serial} onClick={scan}>
-          <RefreshCw />
-          {t("Muat aplikasi", "Load apps")}
-        </button>
-      </div>
-      <p>
-        {t(
-          "Setiap paket dibuka di jendela Windows terpisah. Pilih aplikasi dengan ikon peluncur. ROM dan aplikasi tertentu membatasi layar kedua.",
-          "Each package opens in a separate Windows window. Choose a launchable app. Some apps and ROMs restrict secondary displays.",
-        )}
-      </p>
-      {err && <p>{err}</p>}
-      {packages.length > 0 && (
-        <>
-          <input
-            className="wide"
-            placeholder="com.android.settings"
-            value={q}
-            onChange={(e) => search(e.target.value)}
-          />
-          <div className="entries">
-            {rows.map((p) => (
-              <button className="line" key={p} onClick={() => launch(p)}>
-                {p}
-                <ArrowUpRight />
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-    </section>
   );
 }
 type UsbDevice = {

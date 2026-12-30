@@ -2,14 +2,7 @@ import { Rescue } from "./Rescue";
 import { Ask, useAI } from "./ForgeAI";
 import { BrainCircuit } from "lucide-react";
 import { BrandMark } from "./Tools";
-import {
-  record,
-  History,
-  explain,
-  CopyLog,
-  AppsWindow,
-  Drivers,
-} from "./Tools";
+import { record, History, explain, CopyLog, Drivers } from "./Tools";
 import { History as HistoryIcon } from "lucide-react";
 import { version } from "../package.json";
 import { useUpdates } from "./Updates";
@@ -63,6 +56,7 @@ import { Health, Recovery, MapView } from "./DeviceLab";
 import { Workspace, Lab, Transfer } from "./Workspace";
 import { Academy, Plugins, Suggestions } from "./Academy";
 import "./refresh.css";
+import { useDesktop } from "./AndroidDesktop";
 type Device = { id: string; name: string; mode: string; state: string };
 const icons = [
   LayoutDashboard,
@@ -161,11 +155,7 @@ function App() {
     [busy, loading] = useState(""),
     [progress, setProgress] = useState([0, 0]);
   const [ip, address] = useState(""),
-    [pin, code] = useState(""),
-    [res, resolution] = useState(""),
-    [fps, rate] = useState("30"),
-    [pad, game] = useState(false),
-    [sound, audio] = useState(true);
+    [pin, code] = useState("");
   const [dir, path] = useState("/sdcard/Download"),
     [files, setFiles] = useState<string[]>([]),
     [apps, setApps] = useState<string[]>([]),
@@ -388,7 +378,7 @@ function App() {
   }, [selected, device?.state, page]);
   const model = info["ro.product.model"] || device?.name;
   const p = (key: string) => info[key] || "—";
-  const [fit, resize] = useState(localStorage.fit || "fit");
+
   const ready = (i: number) =>
     !!(i === 0 ? paths.adb && paths.fastboot : i === 1 ? paths.scrcpy : false);
   const chip =
@@ -405,68 +395,6 @@ function App() {
         : /^(ums|sc[0-9])/i.test(chip)
           ? "Unisoc"
           : "");
-  function screen(virtual: boolean, record = false, pkg = "") {
-    task(async () => {
-      if (!paths.scrcpy) {
-        go(6);
-        throw t("Siapkan scrcpy dahulu.", "Set up scrcpy first.");
-      }
-      const { availWidth: w, availHeight: h } = window.screen;
-      const scale = window.devicePixelRatio || 1;
-      const width = Math.floor(Math.min(w * 0.89, ((h - 98) * 16) / 9) * scale);
-      const height = Math.floor(Math.min(h - 98, (w * 0.89 * 9) / 16) * scale);
-      const args = [
-        ...(pkg
-          ? [
-              "--start-app=" + pkg,
-              "--window-title=Forge · " + pkg,
-              "--window-width=" + Math.round(width * 0.76),
-              "--window-height=" + Math.round(height * 0.76),
-            ]
-          : fit === "full"
-            ? ["--fullscreen"]
-            : fit === "fit"
-              ? [
-                  "--window-width=" +
-                    Math.max(
-                      240,
-                      virtual
-                        ? width
-                        : Math.min(
-                            width,
-                            Math.floor(((h - 98) * scale * 9) / 16),
-                          ),
-                    ),
-                  "--window-height=" +
-                    Math.max(
-                      180,
-                      virtual ? height : Math.floor((h - 98) * scale),
-                    ),
-                ]
-              : []),
-        virtual
-          ? "--new-display=" + (res || "1280x720")
-          : "--window-title=Nusantara Forge",
-        ...(res && !virtual ? ["--max-size=" + res.split("x")[0]] : []),
-        ...(fps ? ["--max-fps=" + fps] : []),
-        ...(sound ? [] : ["--no-audio"]),
-        ...(pad ? ["--gamepad=uhid"] : []),
-        ...(onTop && (pkg || fit !== "full") ? ["--always-on-top"] : []),
-      ];
-      if (record) {
-        const target = await save({ defaultPath: "Forge.mp4" });
-        if (!target) return;
-        args.push("--record=" + target);
-      }
-      msg(
-        t(
-          "Tutup jendela scrcpy untuk mengakhiri sesi.",
-          "Close scrcpy to end the session.",
-        ),
-      );
-      await query("scrcpy", sn, args);
-    });
-  }
   function shot() {
     task(async () => {
       const f = await save({ defaultPath: "Forge.png" });
@@ -572,7 +500,16 @@ function App() {
     mode,
     info,
   });
-  const [onTop, pinWindow] = useState(false);
+  const desktop = useDesktop({
+    t,
+    serial: adb ? sn : "",
+    tool: paths.scrcpy,
+    model: model || "",
+    active: page === 1,
+    go,
+    shot,
+    msg,
+  });
   const metrics = [
     [t("Baterai", "Battery"), info.battery, "%"],
     [t("Suhu baterai", "Battery temp"), info.temperature, "°C"],
@@ -788,7 +725,10 @@ function App() {
                 </p>
                 <div className="row wrap">
                   {adb ? (
-                    <button className="white" onClick={() => screen(false)}>
+                    <button
+                      className="white"
+                      onClick={() => desktop.launch({ virtual: false })}
+                    >
                       <Monitor />
                       Mirror
                     </button>
@@ -868,7 +808,12 @@ function App() {
                   <Camera />
                   Screenshot
                 </button>
-                <button disabled={!adb} onClick={() => screen(false, true)}>
+                <button
+                  disabled={!adb}
+                  onClick={() =>
+                    desktop.launch({ virtual: false, record: true })
+                  }
+                >
                   <Video />
                   {t("Rekam", "Record")}
                 </button>
@@ -902,103 +847,7 @@ function App() {
               </section>
             </>
           )}
-          {page === 1 && (
-            <>
-              <section>
-                <div className="row wrap">
-                  <strong>scrcpy</strong>
-                  <div className="fill" />
-                  <select
-                    aria-label="Window"
-                    value={fit}
-                    onChange={(e) => {
-                      resize(e.target.value);
-                      localStorage.fit = e.target.value;
-                    }}
-                  >
-                    <option value="fit">
-                      {t("Pas layar", "Fit to screen")}
-                    </option>
-                    <option value="full">
-                      {t("Layar penuh", "Fullscreen")}
-                    </option>
-                    <option value="auto">
-                      {t("Ukuran bawaan", "Default window")}
-                    </option>
-                  </select>
-                </div>
-                <p>
-                  {t(
-                    "Layar virtual memerlukan dukungan ROM dan launcher. Jika kosong, gunakan Mirror.",
-                    "Virtual display requires ROM and launcher support. If blank, use Mirror.",
-                  )}
-                </p>
-                <div className="row wrap">
-                  <select
-                    value={res}
-                    onChange={(e) => resolution(e.target.value)}
-                  >
-                    {[
-                      "",
-                      "1280x720",
-                      "1920x1080",
-                      "2560x1440",
-                      "3840x2160",
-                    ].map((x) => (
-                      <option key={x} value={x}>
-                        {x || "Auto · Desktop 720p"}
-                      </option>
-                    ))}
-                  </select>
-                  <select value={fps} onChange={(e) => rate(e.target.value)}>
-                    {["", "30", "60", "90", "120"].map((x) => (
-                      <option key={x} value={x}>
-                        {x ? x + " FPS" : "Auto FPS"}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    aria-pressed={onTop}
-                    onClick={() => pinWindow(!onTop)}
-                  >
-                    {t("Selalu di atas", "Always on top")} {onTop ? "✓" : "–"}
-                  </button>
-                  <button onClick={() => audio(!sound)}>
-                    Audio {sound ? "✓" : "–"}
-                  </button>
-                  <button onClick={() => game(!pad)}>
-                    Gamepad {pad ? "✓" : "–"}
-                  </button>
-                </div>
-              </section>
-              <div className="row wrap">
-                <button
-                  disabled={!adb}
-                  className="white"
-                  onClick={() => screen(false)}
-                >
-                  Mirror
-                </button>
-                <button disabled={!adb} onClick={() => screen(true)}>
-                  Virtual display
-                </button>
-                <button disabled={!adb} onClick={() => screen(false, true)}>
-                  <Video />
-                  MP4
-                </button>
-                <button disabled={!adb} onClick={shot}>
-                  <Camera />
-                  PNG
-                </button>
-              </div>
-              <AppsWindow
-                key={sn}
-                serial={adb ? sn : ""}
-                t={t}
-                launch={(pkg) => screen(true, false, pkg)}
-              />
-            </>
-          )}
+          {page === 1 && desktop.ui}
           {page === 2 && (
             <>
               <div className="row">
@@ -1500,8 +1349,8 @@ function App() {
               </p>
               <p>
                 {t(
-                  "Unduh scrcpy dan Platform Tools. Untuk laptop RAM 4 GB mulai dari 720p dan 30 FPS.",
-                  "Download scrcpy and Platform Tools. Start at 720p and 30 FPS for 4 GB laptops.",
+                  "Unduh scrcpy dan Platform Tools. Untuk laptop RAM 4 GB, coba Ringan · 30 FPS. Audio mati saat memilih Ringan.",
+                  "Download scrcpy and Platform Tools. On 4 GB laptops try Light · 30 FPS with audio off.",
                 )}
               </p>
               <button

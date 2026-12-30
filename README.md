@@ -1,9 +1,15 @@
-# Nusantara Forge · 0.5.0 Alpha
+# Nusantara Forge · 0.5.1 Alpha
 Riyzz · Windows 10/11 x64 · Rust, Tauri 2, React dan TypeScript
 
 Toolkit Windows untuk ADB, Fastboot, pengelolaan perangkat dan Android Desktop berbasis scrcpy. Flash Center masih eksperimental.
 
 [Build Windows](https://github.com/riyzz-dev/Nusantara-Forge/actions) · [Rilis](https://github.com/riyzz-dev/Nusantara-Forge/releases)
+
+## Update 0.5.1 Alpha
+
+Lihat [checklist dan petunjuk Android Desktop](UPDATE-0.5.1.md). Mulai dari **Mirror** untuk menampilkan HP dengan rasio asli atau **Virtual display** untuk layar kedua. Coba **Ringan · 30 FPS** pada laptop RAM 4 GB. Buka **Layar virtual, DPI & kontrol** untuk mengatur bentuk dan ukuran teks. Jika tersedia, **Ikuti ukuran jendela** memakai fitur flex display scrcpy.
+
+Pilih **Muat aplikasi** untuk membuka paket di jendela Windows tersendiri. Klik bintang untuk menandai favorit. Jendela lain pada HP yang sama akan senyap jika sesi sebelumnya memakai audio. Tutup sesi tersebut sebelum merekam bila membutuhkan suara. Gunakan **Reset** untuk mengembalikan pengaturan Desktop. Dukungan bergantung pada perangkat, aplikasi dan [versi scrcpy](https://github.com/Genymobile/scrcpy/releases).
 
 ## Update 0.5.0 Alpha
 
@@ -29,7 +35,7 @@ Sumber teknis untuk pemelihara meliputi [Windows Configuration Manager](https://
 
 Sumber pembaruan GitHub yang dituju adalah `riyzz-dev/Nusantara-Forge`. Forge memeriksa nomor versi rilis publik saat dibuka. Pilih **Pembaruan → GitHub Releases** untuk membuka unduhan resmi. Pengaturan lama yang tersimpan tetap dipakai. Untuk kembali ke sumber bawaan, gunakan Reset. Untuk berhenti memeriksa saat startup, hapus centang cek otomatis lalu klik Simpan & cek.
 
-## Panduan 0.5.0 Alpha
+## Panduan 0.5.1 Alpha
 
 Kode Forge gratis dengan lisensi MIT. Versi ini untuk pengujian. Mulai dari Ringkasan dan Mirror. Uji koneksi sebelum mencoba operasi yang mengubah HP.
 
@@ -53,7 +59,7 @@ Tutup Forge dan scrcpy. Untuk portable, ekstrak ZIP baru ke folder baru dan sali
 
 Forge mencari executable di folder pilihan tersimpan, direktori data, folder EXE, subfolder platform-tools dan scrcpy, tools, lokasi data lokal, Android SDK, WinGet dan PATH. Deteksi berdasarkan keberadaan file, tidak membuktikan keaslian atau kesehatan binary. Periksa lokasi yang ditampilkan. Untuk instalasi khusus, pilih folder secara manual. Forge tidak memindai seluruh disk. Jika dua executable Platform Tools sudah ada, atau scrcpy tersedia, unduhan terkait dinonaktifkan. Magisk dan KernelSU tetap unduhan APK manual.
 
-Di Android Desktop, pilih Pas layar (default), Layar penuh, atau Ukuran bawaan, lalu buka sesi baru. Pas layar memberi ruang untuk bingkai dan taskbar. Bilah hitam mungkin muncul untuk menjaga proporsi gambar. Resolusi virtual otomatis menjadi 1280×720. Resolusi dan ukuran jendela bisa diatur terpisah.
+Di Android Desktop, pilih Pas layar atau Layar penuh lalu buka sesi baru. Pas layar membiarkan scrcpy menentukan ukuran dari video. Bilah hitam dapat muncul untuk menjaga proporsi gambar. Ukuran awal layar virtual otomatis 1280×720 jika bentuknya 16:9.
 
 ## Pembaruan mulai 0.2.1
 Versi 0.1.0 dan 0.2.0 perlu diperbarui manual satu kali. Untuk portable, setelah membuat cadangan kamu juga bisa mengekstrak paket portable ke dalam folder lama dan mengganti file aplikasi. Biarkan ForgeData tetap ada. Tidak perlu mengunduh ulang Platform Tools atau scrcpy yang masih tersedia.
@@ -75,7 +81,7 @@ Untuk setiap rilis baru, naikkan versi di konfigurasi Tauri, Cargo, package.json
 
     node scripts/release.mjs sign "$HOME/forge-private.pem" "src-tauri/target/release/nusantara-forge.exe" release
 
-Gunakan folder release sebagai sumber lokal. Untuk rilis online, unggah forge.json dan forge-update.exe sebagai aset GitHub Releases. Distribusikan isi public.txt lewat saluran tepercaya. Jangan menandatangani installer, ZIP, atau versi lama yang diberi nomor baru. Versi aplikasi harus sama dengan versi manifest dan menyertakan sinyal forge_ready. Script memakai versi src-tauri/tauri.conf.json. Push biasa ke main hanya membuat build. Commit dengan awalan `Prepare v0.5.0 Alpha` membuat draf. Pilih Alpha, Beta atau Stable saat membuat draf manual. Publikasi memerlukan tinjauan manual. Jika ingin membuat draf lewat GitHub Actions, pemilik repo bisa menyimpan isi PEM di Actions secret FORGE_SIGNING_KEY. Jangan masukkan ke source atau chat. Jalankan Windows x64 dari main secara manual dengan opsi draf. Tinjau hasil sebelum publikasi. Alternatifnya, simpan kunci offline dan tanda tangani secara lokal.
+Gunakan folder release sebagai sumber lokal. Untuk rilis online, unggah forge.json dan forge-update.exe sebagai aset GitHub Releases. Distribusikan isi public.txt lewat saluran tepercaya. Jangan menandatangani installer, ZIP, atau versi lama yang diberi nomor baru. Versi aplikasi harus sama dengan versi manifest dan menyertakan sinyal forge_ready. Script memakai versi src-tauri/tauri.conf.json. Push biasa ke main hanya membuat build. Commit dengan awalan `Prepare v0.5.1 Alpha` membuat draf. Pilih Alpha, Beta atau Stable saat membuat draf manual. Publikasi memerlukan tinjauan manual. Jika ingin membuat draf lewat GitHub Actions, pemilik repo bisa menyimpan isi PEM di Actions secret FORGE_SIGNING_KEY. Jangan masukkan ke source atau chat. Jalankan Windows x64 dari main secara manual dengan opsi draf. Tinjau hasil sebelum publikasi. Alternatifnya, simpan kunci offline dan tanda tangani secara lokal.
 
 ## Flash Center · eksperimental
 Fitur ini menulis langsung ke partisi perangkat. Belum ada uji penulisan fisik. Gunakan Periksa saja bila tidak yakin. Simpan cadangan data dan image pemulihan dari build persis yang terpasang. Salah image dapat menyebabkan HP tidak bisa boot. Jangan lepas kabel atau matikan PC saat menulis.
@@ -122,3 +128,5 @@ Forge menampilkan SHA-256 hasil unduhan dan membandingkan dengan digest GitHub j
 - Setelah npm run build, jalankan python tests/ui.py dengan Playwright Python dan Chromium terpasang. Variabel CHROME opsional untuk lokasi Chromium. Tes memakai IPC simulasi dan membatalkan konfirmasi akhir. Tidak menghubungi HP.
 
 Uji alur Rescue Center dengan Playwright Python dan Chromium lewat `python tests/rescue_ui.py` setelah `npm run build`. Pengujian memakai data simulasi dan tidak menghubungi HP. Pada Windows, `cargo test --locked --manifest-path src-tauri/Cargo.toml` juga menguji pembacaan inventaris USB.
+
+Jalankan `node --experimental-strip-types tests/desktop.mjs` menggunakan Node 22.18+ untuk memeriksa opsi scrcpy. Setelah build, jalankan `python tests/desktop_ui.py` untuk simulasi antarmuka, sesi bersamaan dan rekaman.
