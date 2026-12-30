@@ -571,3 +571,130 @@ article section label {
     grid-template-columns: 1fr;
   }
 }
+header .searchLaunch {
+  background: #1b2322;
+  border: 1px solid #35413f;
+  justify-content: start;
+  gap: 9px;
+  padding: 7px 10px;
+  max-width: 310px;
+  flex: 1 1 270px;
+  min-width: 90px;
+}
+header .searchLaunch span {
+  font-weight: 400;
+  font-size: 0.94em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #b0bcb7;
+}
+header .searchLaunch kbd {
+  margin-left: auto;
+  padding: 2px 6px;
+  border-radius: 5px;
+  white-space: nowrap;
+  border: 1px solid #3b4743;
+  font:
+    11px "Segoe UI",
+    sans-serif;
+}
+header .searchLaunch svg,
+.nfSearch svg {
+  color: var(--mint);
+}
+header .newRelease {
+  white-space: nowrap;
+}
+header .fill {
+  flex: 1 3 12px;
+}
+header > button:not(.searchLaunch) {
+  flex-shrink: 0;
+}
+.nfDialog {
+  padding: 0 18px 16px;
+  scroll-padding-top: 123px;
+  scrollbar-width: thin;
+  scrollbar-color: #45584f transparent;
+  box-shadow: 0 18px 80px #0008;
+}
+.nfDialogHead {
+  padding: 15px 0 6px;
+  position: sticky;
+  top: 0;
+  background: #171d1c;
+  z-index: 1;
+}
+.nfDialogHead > .row > button {
+  border: none;
+  background: transparent;
+}
+.nfDialogHead .nfSearch {
+  margin: 8px 0 2px;
+}
+.nfSearch {
+  flex-wrap: nowrap;
+}
+.nfSearch input {
+  outline: none;
+}
+.nfSearch:focus-within {
+  border-color: #91f0c2aa;
+  box-shadow: 0 0 0 3px #91f0c210;
+}
+.nfExamples {
+  gap: 7px;
+  margin: 8px 0 13px;
+}
+.nfExamples button {
+  min-height: 28px;
+  font-size: 0.88em;
+  padding: 6px 10px;
+  color: #c7dfd3;
+  background: #202a27;
+}
+.nfCounter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 10px 0;
+}
+.nfEmpty {
+  padding: 20px 0;
+}
+.nfDialog .nfResult {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 14px;
+  padding: 12px;
+}
+.nfResult > span {
+  flex: 1;
+}
+.nfDialog .nfResult small {
+  display: block;
+  text-align: left;
+  line-height: 1.4;
+  margin: 3px 0 0;
+}
+.nfResult[aria-selected="true"] {
+  background: #253e35;
+  color: var(--mint);
+}
+.nfResult[aria-selected="true"] small {
+  color: #c6dfd4;
+}
+@media (max-width: 930px) {
+  header .searchLaunch {
+    flex-basis: 180px;
+  }
+  header .newRelease {
+    max-width: 94px;
+    overflow: hidden;
+  }
+  header select {
+    max-width: 29%;
+  }
+}

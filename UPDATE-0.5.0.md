@@ -4,7 +4,7 @@ Windows 10/11 x64 • Riyzz
 
 ## Pembaruan
 
-- [x] Beranda berdasarkan tujuan, Semua alat, pencarian Ctrl+K, favorit, menu terakhir, petunjuk risiko, ukuran teks dan notifikasi.
+- [x] Beranda berdasarkan tujuan, Semua alat, pencarian fitur dan gejala dari kolom atas atau Ctrl+K, favorit, menu terakhir, petunjuk risiko, ukuran teks dan notifikasi.
 - [x] Forge AI khusus online. Chat teks langsung lewat APIAIFree tanpa akun atau API key pengguna. Gambar memakai model gratis BlockRun jika tersedia. Jalur Kenari, mesin lokal dan unduhan model dihapus.
 - [x] Pratinjau sebelum kirim, penyamaran sebagian pengenal teks, konteks jawaban terakhir opsional, lampiran log dan gambar, panel samping dan jendela mengambang.
 - [x] Kesehatan HP dengan profil Android, informasi baterai, memori, penyimpanan, indikator root, log crash dan enam uji manual.
@@ -20,7 +20,7 @@ Windows 10/11 x64 • Riyzz
 
 1. Tutup Forge lama setelah transfer selesai. Gunakan installer x64 untuk pemasangan biasa. Pertahankan data aplikasi jika ingin memakai pengaturan lama.
 2. Untuk flashdisk, ekstrak ZIP portable ke folder baru. Biarkan portable.flag di samping Nusantara-Forge.exe. WebView2 harus tersedia di PC. Pilih kembali folder alat bila huruf drive berubah.
-3. Buka Unduhan. Forge memakai alat yang ditemukan. Pilih folder jika perlu. Mulai dari Forge Academy atau cari tujuan lewat Ctrl+K.
+3. Buka Unduhan. Forge memakai alat yang ditemukan. Pilih folder jika perlu. Mulai dari Forge Academy atau cari tujuan lewat Ctrl+K. Contohnya “HP mati”, “mentok logo” atau “layar kepotong”. Pilih hasil dengan ↑ atau ↓ lalu tekan Enter. Esc menutup pencarian. Pencarian berjalan di PC dan tidak mengirim apa pun ke AI.
 4. Untuk chat, buka Forge AI, ketik pertanyaan, pilih Tinjau, baca pratinjau lalu Kirim ke server. Tidak perlu konfigurasi penyedia.
 
 ## Batas Alpha

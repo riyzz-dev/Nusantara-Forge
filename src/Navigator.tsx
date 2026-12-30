@@ -1,3 +1,4 @@
+import { findTools } from "./search";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Search,
@@ -116,40 +117,21 @@ export function useNavigation(
     ),
     t("Cari alat menurut kebutuhan.", "Find a tool by task."),
   ];
-  const tags = [
-    "start",
-    "dex mirror scrcpy record",
-    "push pull",
-    "apk",
-    "cmd shell",
-    "pair wireless usb reboot",
-    "magisk kernelsu platform tools",
-    "tutorial",
-    "ota firmware flash os",
-    "update",
-    "windows",
-    "log",
-    "chat",
-    "hardbrick brom edl mati total bootloop",
-    "ram root sensor kamera camera wifi cpu gpu",
-    "orangefox twrp lineageos stock",
-    "vbmeta super boot kernel slot treble gsi vendor",
-    "backup project rom apk foto video",
-    "sha256 xml hex payload img apk zip duplicate",
-    "belajar simulasi tutorial",
-    "plugin settings",
-    "",
-  ];
-  const find = (q: string) =>
-    titles
-      .map((_, i) => i)
-      .filter(
-        (i) =>
-          i !== 21 &&
-          (titles[i] + " " + descriptions[i] + " " + tags[i])
-            .toLowerCase()
-            .includes(q.toLowerCase().trim()),
-      );
+  const [cursor, highlight] = useState(0);
+  const matches = findTools(search, titles, descriptions);
+  const searchBox = useRef<HTMLInputElement>(null);
+  const active = Math.min(cursor, Math.max(0, matches.length - 1));
+  const change = (value: string) => {
+    highlight(0);
+    filter(value);
+  };
+  useEffect(() => {
+    if (popup === "search") {
+      const node = dialog.current?.querySelector('[aria-selected="true"]');
+      if (!cursor) dialog.current?.scrollTo(0, 0);
+      else node?.scrollIntoView({ block: "nearest" });
+    }
+  }, [cursor, popup, search]);
   useEffect(() => {
     if (page > 0 && page !== 21 && localStorage.historyOff !== "1") {
       const v = [page, ...recent.filter((x) => x !== page)].slice(0, 4);
@@ -169,7 +151,7 @@ export function useNavigation(
         !document.querySelector(".blocking,dialog[open]")
       ) {
         e.preventDefault();
-        filter("");
+        change("");
         show("search");
       }
     };
@@ -179,7 +161,7 @@ export function useNavigation(
   useEffect(() => {
     if (popup) {
       dialog.current?.showModal();
-      dialog.current?.querySelector("input")?.focus();
+      searchBox.current?.focus();
     } else dialog.current?.close();
   }, [popup]);
   useEffect(() => {
@@ -187,7 +169,7 @@ export function useNavigation(
   }, [scale]);
   const nav = (i: number) => {
     show("");
-    filter("");
+    change("");
     go(i);
   };
   function pin(i: number) {
@@ -212,20 +194,92 @@ export function useNavigation(
       })}
     </div>
   );
-  const field = (
+  const field = (modal: boolean) => (
     <div className="row nfSearch">
       <Search />
       <input
+        type="text"
+        maxLength={96}
+        ref={modal ? searchBox : undefined}
+        aria-label={t("Cari fitur atau masalah", "Search tools or issues")}
+        role={modal ? "combobox" : "searchbox"}
+        aria-controls={modal ? "tool-results" : undefined}
+        aria-expanded={modal ? true : undefined}
+        aria-activedescendant={
+          modal && matches.length ? "tool-option-" + matches[active] : undefined
+        }
+        autoComplete="off"
+        spellCheck={false}
         value={search}
         placeholder={t(
-          "Cari fitur, misalnya OrangeFox atau backup",
-          "Search tools, e.g. OrangeFox or backup",
+          "Cari fitur atau masalah HP…",
+          "Search tools or phone issues…",
         )}
-        onChange={(e) => filter(e.target.value)}
+        onChange={(e) => change(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && find(search).length) nav(find(search)[0]);
+          if (e.nativeEvent.isComposing) return;
+          if (
+            modal &&
+            matches.length &&
+            ["ArrowDown", "ArrowUp"].includes(e.key)
+          ) {
+            e.preventDefault();
+            highlight(
+              (active + matches.length + (e.key === "ArrowDown" ? 1 : -1)) %
+                matches.length,
+            );
+          }
+          if (e.key === "Enter" && matches.length) {
+            e.preventDefault();
+            nav(matches[modal ? active : 0]);
+          }
+          if (!modal && e.key === "Escape") change("");
         }}
       />
+      {search && (
+        <button
+          className="clearSearch"
+          title={t("Hapus pencarian", "Clear search")}
+          onClick={(e) => {
+            change("");
+            e.currentTarget.parentElement?.querySelector("input")?.focus();
+          }}
+        >
+          <X />
+        </button>
+      )}
+    </div>
+  );
+  const examples = (
+    <div className="row wrap nfExamples">
+      {[
+        t("Mentok logo", "Stuck on logo"),
+        "OrangeFox",
+        t("Layar kepotong", "Screen cropped"),
+        "Backup",
+      ].map((word) => (
+        <button
+          key={word}
+          onClick={() => {
+            change(word);
+            searchBox.current?.focus();
+          }}
+        >
+          {word}
+        </button>
+      ))}
+    </div>
+  );
+  const empty = (
+    <div className="nfEmpty">
+      <strong>{t("Belum ketemu", "No tools found")}</strong>
+      <p>
+        {t(
+          "Coba nama alat atau gejala lain. Pencarian ini hanya memeriksa daftar fitur.",
+          "Try a tool name or another symptom. Only tool descriptions are searched.",
+        )}
+      </p>
+      {examples}
     </div>
   );
   const links = (ids: number[]) =>
@@ -243,13 +297,17 @@ export function useNavigation(
     header: (
       <>
         <button
+          className="searchLaunch"
           title="Ctrl + K"
+          aria-keyshortcuts="Control+K"
+          aria-haspopup="dialog"
           onClick={() => {
-            filter("");
+            change("");
             show("search");
           }}
         >
           <Search />
+          <span>{t("Cari fitur atau masalah…", "Find a tool or issue…")}</span>
           <kbd>Ctrl K</kbd>
         </button>
         <button
@@ -262,33 +320,63 @@ export function useNavigation(
       </>
     ),
     modal: (
-      <dialog className="nfDialog" ref={dialog} onCancel={() => show("")}>
-        <div className="row">
-          <strong className="fill">
-            {popup === "search"
-              ? titles[21]
-              : t("Notifikasi sesi", "Session notifications")}
-          </strong>
-          <button onClick={() => show("")}>
-            <X />
-          </button>
+      <dialog
+        className="nfDialog"
+        aria-label={
+          popup === "search" ? titles[21] : t("Notifikasi", "Notifications")
+        }
+        ref={dialog}
+        onCancel={() => show("")}
+      >
+        <div className="nfDialogHead">
+          <div className="row">
+            <strong className="fill">
+              {popup === "search"
+                ? t("Cari di Nusantara Forge", "Search Nusantara Forge")
+                : t("Notifikasi sesi", "Session notifications")}
+            </strong>
+            <button title="Esc" onClick={() => show("")}>
+              <X />
+            </button>
+          </div>
+          {popup === "search" && field(true)}
         </div>
         {popup === "search" ? (
           <>
-            {field}
-            {find(search).map((i) => {
-              const Icon = icons[i];
-              return (
-                <button key={i} className="nfResult" onClick={() => nav(i)}>
-                  <Icon />
-                  <strong>{titles[i]}</strong>
-                  <small>{descriptions[i]}</small>
-                </button>
-              );
-            })}
-            {!find(search).length && (
-              <p>{t("Coba kata lain.", "Try another word.")}</p>
-            )}
+            {!search && examples}
+            <div className="nfCounter">
+              <small role="status">
+                {matches.length} {t("hasil", "results")}
+              </small>
+              <small>
+                ↑ ↓ {t("pilih", "select")}　 Enter {t("buka", "open")}　 Esc{" "}
+                {t("tutup", "close")}
+              </small>
+            </div>
+            <div role="listbox" aria-label={titles[21]} id="tool-results">
+              {matches.map((i, n) => {
+                const Icon = icons[i];
+                return (
+                  <button
+                    id={"tool-option-" + i}
+                    role="option"
+                    tabIndex={-1}
+                    aria-selected={n === active}
+                    key={i}
+                    className="nfResult"
+                    onClick={() => nav(i)}
+                  >
+                    <Icon />
+                    <span>
+                      <strong>{titles[i]}</strong>
+                      <small>{descriptions[i]}</small>
+                    </span>
+                    {n === active && <ChevronRight />}
+                  </button>
+                );
+              })}
+            </div>
+            {!matches.length && empty}
           </>
         ) : (
           <>
@@ -396,8 +484,8 @@ export function useNavigation(
     ),
     directory: (
       <>
-        {field}
-        {cards(find(search))}
+        {field(false)}
+        {matches.length ? cards(matches) : empty}
       </>
     ),
     prefs: (

@@ -7,7 +7,7 @@ Toolkit Windows untuk ADB, Fastboot, pengelolaan perangkat dan Android Desktop b
 
 ## Update 0.5.0 Alpha
 
-Buka [checklist pembaruan dan cara memasang](UPDATE-0.5.0.md). Gunakan **Semua alat** atau **Ctrl+K** untuk menemukan Flash Center, File Lab, Driver Manager, Berkas dan fitur lain. Pilih **Forge Academy** untuk latihan tanpa mengubah HP. **Preferensi** memuat ukuran teks, notifikasi dan pintasan JSON.
+Buka [checklist pembaruan dan cara memasang](UPDATE-0.5.0.md). Gunakan **Semua alat** atau **Ctrl+K** (kolom pencarian di atas, coba “HP mati”, “mentok logo” atau “layar kepotong”) untuk menemukan Flash Center, File Lab, Driver Manager, Berkas dan fitur lain. Pilih **Forge Academy** untuk latihan tanpa mengubah HP. **Preferensi** memuat ukuran teks, notifikasi dan pintasan JSON.
 
 **Forge AI** memakai [APIAIFree](https://apiaifree.com/) untuk teks dan [BlockRun](https://blockrun.ai/) untuk gambar. Cukup tulis pertanyaan, pilih **Tinjau**, periksa tujuan dan pilih **Kirim ke server**. Tidak ada kunci API pengguna maupun model offline. Riwayat chat ada di memori sesi. Teks dipotong sampai 12.000 karakter dan gambar diubah ke JPEG hingga 1280 piksel. Sensor teks terbatas. Periksa gambar dan log sebelum mengirim. Server bisa mencatat data, membatasi kuota atau tidak tersedia. Jangan kirim informasi sensitif. Perintah tidak dijalankan oleh AI.
 

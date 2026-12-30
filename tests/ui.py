@@ -44,6 +44,28 @@ with sync_playwright() as p:
   if x in ["Driver Manager","Flash Center","Riwayat"]:nav(x)
   else:page.get_by_role('button',name=x,exact=True).first.click()
  page.wait_for_selector('header select option[value="fastbootTEST123"]',state='attached')
+ page.locator("header .searchLaunch").click()
+ box=page.get_by_role("combobox",name="Cari fitur atau masalah")
+ for term,expected in [("mentok logo","Rescue Center"),("Kenapa hp gua mati","Rescue Center"),("layar kepotong","Android Desktop"),("hp gak kebaca","Driver Manager"),("kernelSU","Unduhan"),("orange fox","Recovery Center"),("flash boot","Flash Center"),("slot a/b","Peta partisi")]:
+  box.fill(term)
+  assert page.locator('.nfResult[aria-selected="true"] strong').inner_text()==expected,term
+ box.fill("xxxyyyzzz")
+ assert page.locator(".nfEmpty").is_visible()
+ box.press("Enter")
+ assert page.locator("dialog.nfDialog").is_visible()
+ page.locator("dialog .nfExamples button").first.click()
+ assert page.locator('.nfResult[aria-selected=true] strong').inner_text()=="Rescue Center"
+ box.fill("apk")
+ box.press("ArrowDown")
+ target=page.locator('.nfResult[aria-selected=true] strong').inner_text()
+ box.press("Enter")
+ assert not page.locator(".nfDialog").is_visible()
+ assert page.locator('article h1').inner_text()==target
+ assert not page.evaluate("calls.some(([c])=>['ai_ask','flash_image','vendor_link'].includes(c))")
+ page.keyboard.press('Control+k')
+ box.press('Escape')
+ assert not page.locator(".nfDialog").is_visible()
+ print("PASS bilingual search, symptom keywords, no matches, keyboard navigation and no side effects")
  for w,h in [(1080,680),(800,540)]:
   page.set_viewport_size({"width":w,"height":h})
   page.keyboard.press("Control+k")
