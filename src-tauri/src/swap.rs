@@ -92,7 +92,14 @@ mod tests {
         script(&next, "sleep 1");
         replace(&exe, |_| true, Duration::from_millis(250)).unwrap();
         assert_eq!(original, fs::read(&exe).unwrap());
-        script(&next, "printf %s $$ > \"$0.ready\"; sleep 1");
+        // A rollback may still be starting the previous script at the same path.
+        // Only the launch being checked should signal readiness, as Forge does.
+        script(
+            &next,
+            r#"[ "$1" = "--forge-health" ] || exit 0
+printf %s $$ > "$0.ready"
+sleep 1"#,
+        );
         replace(&exe, |_| true, Duration::from_secs(3)).unwrap();
         assert_eq!(original, fs::read(side(&exe, ".previous")).unwrap());
         assert_ne!(original, fs::read(&exe).unwrap());
