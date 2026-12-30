@@ -7,6 +7,12 @@ fn system(file: &str) -> Result<PathBuf, String> {
 #[tauri::command]
 pub fn vendor_link(id: String) -> R {
     let url=match id.as_str(){
+ "orangefox"=>"https://orangefox.download/",
+ "twrp"=>"https://twrp.me/Devices/",
+ "lineage"=>"https://wiki.lineageos.org/devices/",
+ "gsi"=>"https://developer.android.com/topic/generic-system-image/releases",
+ "forge"=>"https://github.com/riyzz-dev/Nusantara-Forge",
+ "sdk"=>"https://developer.android.com/tools/apksigner",
  "carlcare"=>"https://service.carlcare.com/id/contact/",
  "mi-support"=>"https://www.mi.co.id/id/support/",
  "samsung-support"=>"https://www.samsung.com/id/support/model/smart-switch/",

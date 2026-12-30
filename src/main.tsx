@@ -46,6 +46,23 @@ import {
   Copy,
 } from "lucide-react";
 import "./style.css";
+import {
+  HeartPulse,
+  Layers,
+  Map,
+  Notebook,
+  FileSearch,
+  GraduationCap,
+  SlidersHorizontal,
+  LayoutGrid,
+  Minimize2,
+  Pin,
+} from "lucide-react";
+import { useNavigation } from "./Navigator";
+import { Health, Recovery, MapView } from "./DeviceLab";
+import { Workspace, Lab, Transfer } from "./Workspace";
+import { Academy, Plugins, Suggestions } from "./Academy";
+import "./refresh.css";
 type Device = { id: string; name: string; mode: string; state: string };
 const icons = [
   LayoutDashboard,
@@ -62,6 +79,14 @@ const icons = [
   HistoryIcon,
   BrainCircuit,
   LifeBuoy,
+  HeartPulse,
+  Layers,
+  Map,
+  Notebook,
+  FileSearch,
+  GraduationCap,
+  SlidersHorizontal,
+  LayoutGrid,
 ];
 const native = isTauri();
 const query = (name: string, serial: string, args: string[], output?: string) =>
@@ -107,6 +132,14 @@ function App() {
     t("Riwayat", "History"),
     "Forge AI",
     "Rescue Center",
+    t("Kesehatan HP", "Device health"),
+    "Recovery Center",
+    t("Peta partisi", "Partition map"),
+    t("Proyek & backup", "Projects & backup"),
+    "File Lab",
+    "Forge Academy",
+    t("Preferensi", "Preferences"),
+    t("Semua alat", "All tools"),
   ];
   const [flashTarget, startFlash] = useState<{
     tab: number;
@@ -117,6 +150,9 @@ function App() {
     [small, collapse] = useState(false),
     [intro, show] = useState(!localStorage.seen),
     [motion, animate] = useState(localStorage.motion !== "off");
+  const nav = useNavigation(t, page, go, titles, icons, intro);
+  const [pinned, dock] = useState(false),
+    [paused, pause] = useState(false);
   const [all, list] = useState<Device[]>([]),
     [selected, select] = useState(""),
     [info, setInfo] = useState<Record<string, string>>({}),
@@ -148,8 +184,13 @@ function App() {
   async function task(fn: () => Promise<string | void>) {
     msg("…");
     try {
-      msg((await fn()) || "✓");
+      const out = await fn();
+      msg(out || "✓");
+      if (out) nav.note(titles[page] + " · ✓");
+      if ((page === 6 || page === 17) && out && localStorage.notify === "1")
+        void invoke("notify_done", { ok: true, english: en }).catch(() => {});
     } catch (e) {
+      nav.note(titles[page] + " · " + t("Periksa hasil", "Check result"));
       record(
         device?.name || "Forge",
         titles[page],
@@ -288,6 +329,12 @@ function App() {
       live = false;
     };
   }, [selected, device?.state]);
+  useEffect(() => {
+    input("");
+    history([]);
+    cursor(0);
+    dock(false);
+  }, [selected]);
   useEffect(() => {
     if (!adb || page !== 0) return;
     let live = true,
@@ -445,6 +492,7 @@ function App() {
       return result;
     } finally {
       loading("");
+      pause(false);
     }
   }
   const key = mode + sn;
@@ -523,7 +571,6 @@ function App() {
     state: device?.state || "",
     mode,
     info,
-    stage: input,
   });
   const [onTop, pinWindow] = useState(false);
   const metrics = [
@@ -540,25 +587,38 @@ function App() {
       <ArrowUpRight />
     </button>
   );
+  const context = {
+    t,
+    go,
+    info,
+    serial: sn,
+    state: device?.state || "",
+    adb,
+    fb,
+    model: model === sn ? "" : model || "",
+    run,
+    task,
+  };
   return (
     <div className={"app " + (small ? "mini " : "") + (motion ? "" : "still")}>
       {!intro && updates.overlay}
       {page !== 12 && ai.ui}
+      {nav.modal}
       <aside>
         <div className="brand">
           <b>N</b>
           <strong>Nusantara Forge</strong>
         </div>
-        {[0, 1, 12, 13, 2, 3, 4, 5, 8, 10, 6, 11, 9, 7].map((i) => {
+        {[0, 21, 12, 1, 13, 15, 17, 4, 6, 9, 20].map((i) => {
           const v = titles[i];
           const Icon = icons[i];
           return (
             <React.Fragment key={i}>
-              {[0, 2, 6].includes(i) && (
+              {[0, 1, 6].includes(i) && (
                 <label>
                   {i === 0
                     ? t("UTAMA", "MAIN")
-                    : i === 2
+                    : i === 1
                       ? "TOOLKIT"
                       : t("SISTEM", "SYSTEM")}
                 </label>
@@ -587,7 +647,7 @@ function App() {
           <button onClick={() => collapse(!small)}>
             <PanelLeft />
           </button>
-          <span>{titles[page]}</span>
+          <span className="crumb">{titles[page]}</span>
           {updates.badge && page !== 9 && (
             <button
               className="newRelease"
@@ -599,6 +659,7 @@ function App() {
             </button>
           )}
           <div className="fill" />
+          {nav.header}
           <button title="Forge AI" onClick={ai.open}>
             <BrainCircuit />
           </button>
@@ -645,7 +706,22 @@ function App() {
             </section>
           )}
           {page === 12 && ai.ui}
-          {page !== 12 && page !== 0 && <h1>{titles[page]}</h1>}
+          {page !== 12 && page !== 0 && nav.bar}
+          <div key={selected + ":" + device?.state} className="nfLab">
+            {page === 14 && <Health {...context} />}
+            {page === 15 && <Recovery {...context} />}
+            {page === 16 && <MapView {...context} />}
+            {page === 17 && <Workspace {...context} />}
+          </div>
+          {page === 18 && <Lab {...context} />}
+          {page === 19 && <Academy {...context} />}
+          {page === 20 && (
+            <>
+              {nav.prefs}
+              <Plugins {...context} titles={titles} />
+            </>
+          )}
+          {page === 21 && nav.directory}
           {page > 0 && page < 6 && !adb && (
             <section className="row">
               <Usb />
@@ -684,7 +760,7 @@ function App() {
                       "　/　" +
                       p("ro.product.cpu.abi") +
                       "　/　" +
-                      sn
+                      (info["ro.product.device"] || "—")
                     : fb
                       ? t(
                           "Fastboot terhubung · periksa partisi sebelum menulis.",
@@ -710,7 +786,7 @@ function App() {
                                 "Use a USB cable or wireless debugging.",
                               )}
                 </p>
-                <div className="row">
+                <div className="row wrap">
                   {adb ? (
                     <button className="white" onClick={() => screen(false)}>
                       <Monitor />
@@ -733,6 +809,7 @@ function App() {
                   </button>
                 </div>
               </div>
+              {nav.home}
               {adb && (
                 <div className="deviceLine">
                   <span>
@@ -946,23 +1023,17 @@ function App() {
                 >
                   ↑
                 </button>
-                <button
-                  disabled={!adb}
-                  onClick={() =>
-                    task(async () => {
-                      if (!safe(dir)) throw dir;
-                      const f = await open();
-                      if (f) {
-                        await run(["push", f, dir + "/"]);
-                        await browse();
-                      }
-                    })
-                  }
-                >
-                  Upload
-                </button>
               </div>
-              <section>
+              <Transfer
+                key={selected}
+                dir={dir}
+                valid={safe(dir)}
+                ctx={context}
+                refresh={() => browse()}
+              >
+                <button disabled={!adb} onClick={() => task(() => browse())}>
+                  {t("Muat folder", "Load folder")}
+                </button>
                 {files.map((f) => (
                   <button
                     className="line"
@@ -980,7 +1051,7 @@ function App() {
                     {f.endsWith("/") ? <ChevronRight /> : <Download />}
                   </button>
                 ))}
-              </section>
+              </Transfer>
             </>
           )}
           {page === 3 && (
@@ -1078,58 +1149,6 @@ function App() {
                   </section>
                 ))}
             </>
-          )}
-          {page === 4 && (
-            <section>
-              <div className="row">
-                <SquareTerminal />
-                {mode} / {sn || "—"}
-                <div className="fill" />
-                <Ask s={cmd || logs[key]?.at(-1) || ""} />
-                <button onClick={() => log({ ...logs, [key]: [] })}>
-                  Clear
-                </button>
-              </div>
-              <pre>
-                {logs[key]?.join("\n") ||
-                  t(
-                    "Riwayat sesi • ↑ ↓ memilih perintah",
-                    "Session history • ↑ ↓ select commands",
-                  )}
-              </pre>
-              <form
-                className="row"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  terminal();
-                }}
-              >
-                <code>{mode} ❯</code>
-                <input
-                  className="fill"
-                  placeholder={
-                    fb ? "getvar product" : "shell getprop ro.product.model"
-                  }
-                  value={cmd}
-                  onChange={(e) => input(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (["ArrowUp", "ArrowDown"].includes(e.key)) {
-                      e.preventDefault();
-                      const n = Math.max(
-                        0,
-                        Math.min(
-                          hist.length,
-                          index + (e.key === "ArrowUp" ? 1 : -1),
-                        ),
-                      );
-                      cursor(n);
-                      input(hist[n - 1] || "");
-                    }
-                  }}
-                />
-                <button disabled={!adb && !fb}>Run</button>
-              </form>
-            </section>
           )}
           {page === 5 && (
             <>
@@ -1276,7 +1295,7 @@ function App() {
                   {t("Cek ulang", "Rescan")}
                 </button>
               </div>
-              {ai.downloads}
+
               {resources.map((id, i) => (
                 <section key={id}>
                   <div className="row">
@@ -1344,6 +1363,29 @@ function App() {
                         value={progress[1] ? progress[0] : undefined}
                       />{" "}
                       {(progress[0] / 1048576).toFixed(1)} MB
+                      <div className="row">
+                        <button
+                          onClick={() =>
+                            task(async () => {
+                              await invoke("transfer_control", {
+                                state: paused ? 0 : 1,
+                              });
+                              pause(!paused);
+                            })
+                          }
+                        >
+                          {paused ? t("Lanjut", "Resume") : t("Jeda", "Pause")}
+                        </button>
+                        <button
+                          onClick={() =>
+                            task(async () => {
+                              await invoke("transfer_control", { state: 2 });
+                            })
+                          }
+                        >
+                          {t("Batalkan", "Cancel")}
+                        </button>
+                      </div>
                     </>
                   )}
                 </section>
@@ -1411,8 +1453,8 @@ function App() {
               <h3>Forge AI</h3>
               <p>
                 {t(
-                  "Pilih Forge AI → Panduan untuk tur fitur. Setelah ada error, klik Forge AI di sebelah log. Diagnosis dasar siap tanpa akun. Model lokal ada di Unduhan. Jangan kirim data rahasia ke server.",
-                  "Open Forge AI → Guide for a tour. Select Forge AI by an error to diagnose it offline. Get the optional model in Downloads. Keep sensitive data off servers.",
+                  "Pilih Forge AI di sebelah error. Tinjau teks sebelum mengirim ke APIAIFree atau gambar ke BlockRun. Jangan kirim data rahasia. Untuk latihan buka Forge Academy.",
+                  "Select Forge AI next to an error. Review before sending text to APIAIFree or images to BlockRun. Keep secrets out. Find practice in Forge Academy.",
                 )}
               </p>
               <h3>{t("Mulai dari sini", "Getting started")}</h3>
@@ -1472,6 +1514,90 @@ function App() {
               </button>
             </section>
           )}
+          {(page === 4 || pinned) && (
+            <section className={page === 4 ? "nfTerm" : "nfTerm nfFloat"}>
+              <div className="row">
+                <SquareTerminal />
+                <button
+                  title="Pin terminal"
+                  className={pinned ? "active" : ""}
+                  onClick={() => dock(!pinned)}
+                >
+                  {pinned ? <Minimize2 /> : <Pin />}
+                </button>
+                {mode} / {sn || "—"}
+                <div className="fill" />
+                <Ask s={cmd || logs[key]?.at(-1) || ""} />
+                <button onClick={() => log({ ...logs, [key]: [] })}>
+                  Clear
+                </button>
+              </div>
+              <pre>
+                {logs[key]?.join("\n") ||
+                  t(
+                    "Riwayat sesi • ↑ ↓ memilih perintah",
+                    "Session history • ↑ ↓ select commands",
+                  )}
+              </pre>
+              <Suggestions
+                t={t}
+                cmd={cmd}
+                fb={fb}
+                input={input}
+                last={logs[key]?.at(-1) || ""}
+              />
+              <form
+                className="row"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  terminal();
+                }}
+              >
+                <code>{mode} ❯</code>
+                <input
+                  className="fill"
+                  placeholder={
+                    fb ? "getvar product" : "shell getprop ro.product.model"
+                  }
+                  list="completions"
+                  value={cmd}
+                  onChange={(e) => input(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (["ArrowUp", "ArrowDown"].includes(e.key)) {
+                      e.preventDefault();
+                      const n = Math.max(
+                        0,
+                        Math.min(
+                          hist.length,
+                          index + (e.key === "ArrowUp" ? 1 : -1),
+                        ),
+                      );
+                      cursor(n);
+                      input(hist[n - 1] || "");
+                    }
+                  }}
+                />
+                <datalist id="completions">
+                  {(fb
+                    ? [
+                        "getvar product",
+                        "getvar current-slot",
+                        "getvar is-userspace",
+                      ]
+                    : [
+                        "shell getprop ro.product.model",
+                        "shell df -h /data",
+                        "shell dumpsys battery",
+                        "shell uname -r",
+                      ]
+                  ).map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </datalist>
+                <button disabled={!adb && !fb}>Run</button>
+              </form>
+            </section>
+          )}
         </article>
         {status && status !== "✓" && (
           <div className="notice">
@@ -1521,7 +1647,7 @@ function App() {
                 onClick={() => {
                   localStorage.seen = "1";
                   show(false);
-                  go(6);
+                  go(paths.adb ? 0 : 6);
                 }}
               >
                 {t("Mulai", "Get started")}

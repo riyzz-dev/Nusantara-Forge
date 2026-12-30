@@ -1,11 +1,21 @@
-# Nusantara Forge · 0.4.0 Alpha
+# Nusantara Forge · 0.5.0 Alpha
 Riyzz · Windows 10/11 x64 · Rust, Tauri 2, React dan TypeScript
 
 Toolkit Windows untuk ADB, Fastboot, pengelolaan perangkat dan Android Desktop berbasis scrcpy. Flash Center masih eksperimental.
 
 [Build Windows](https://github.com/riyzz-dev/Nusantara-Forge/actions) · [Rilis](https://github.com/riyzz-dev/Nusantara-Forge/releases)
 
-## Update 0.4.0 Alpha
+## Update 0.5.0 Alpha
+
+Buka [checklist pembaruan dan cara memasang](UPDATE-0.5.0.md). Gunakan **Semua alat** atau **Ctrl+K** untuk menemukan Flash Center, File Lab, Driver Manager, Berkas dan fitur lain. Pilih **Forge Academy** untuk latihan tanpa mengubah HP. **Preferensi** memuat ukuran teks, notifikasi dan pintasan JSON.
+
+**Forge AI** memakai [APIAIFree](https://apiaifree.com/) untuk teks dan [BlockRun](https://blockrun.ai/) untuk gambar. Cukup tulis pertanyaan, pilih **Tinjau**, periksa tujuan dan pilih **Kirim ke server**. Tidak ada kunci API pengguna maupun model offline. Riwayat chat ada di memori sesi. Teks dipotong sampai 12.000 karakter dan gambar diubah ke JPEG hingga 1280 piksel. Sensor teks terbatas. Periksa gambar dan log sebelum mengirim. Server bisa mencatat data, membatasi kuota atau tidak tersedia. Jangan kirim informasi sensitif. Perintah tidak dijalankan oleh AI.
+
+Buka **Recovery Center** untuk mencari sumber resmi OrangeFox, TWRP atau Lineage Recovery. Gunakan **Peta partisi** dan **Kesehatan HP** untuk membaca informasi perangkat. Gunakan **Proyek & backup** untuk menyimpan catatan, membandingkan profil dan menyalin file. Data proyek disimpan per serial koneksi pada PC ini. Snapshot tidak menggantikan backup.
+
+**File Lab** memeriksa berkas lokal. Untuk ekstraksi, pasang 7-Zip x64 di Program Files. Untuk metadata APK, pasang Android SDK Build Tools di lokasi standar atau atur ANDROID_HOME. Tetapkan JAVA_HOME untuk apksigner.
+
+## Rescue Center
 
 Buka **Rescue Center** untuk diagnosis tanpa menulis partisi. Gunakan tombol **Pantau 30 dtk** untuk mengamati USB Windows dan waktu nyala Android yang mengizinkan ADB. Baca [checklist dan petunjuk pemulihan](UPDATE-0.4.0.md).
 
@@ -13,43 +23,13 @@ Buka **Rescue Center** untuk diagnosis tanpa menulis partisi. Gunakan tombol **P
 - **Hardbrick** memeriksa daftar perangkat USB aktif lewat Windows Configuration Manager kira-kira setiap 500 ms saat pemantauan aktif. Mode yang dikenali adalah MediaTek BROM (0E8D:0003), Preloader (0E8D:2000) dan Qualcomm EDL (05C6:9008). Tanda ini berlaku pada tingkat antarmuka. Daftar masalah driver dapat mencakup perangkat lain. Tidak ada penulisan pada port ini.
 - **Firmware** membaca file lokal, membandingkan SHA-256 yang diberikan, mengecek struktur IMG dan menyaring metadata OTA. Hanya draf OTA yang sesuai yang dapat diteruskan ke pemeriksaan Flash Center. Pastikan sendiri asal hash, varian perangkat, region, build dan cadangan data sebelum melanjutkan.
 - **Driver** memakai Driver Manager. Pilih antarmuka yang tepat dan tinjau penerbit sebelum menyetujui pemasangan.
-- **Forge AI** menganalisis pola error di PC, dengan opsi membaca maksimum 120 baris log sistem dan crash. Draf ringkasan tidak menyertakan log mentah. Kiriman online memerlukan pratinjau dan konfirmasi.
+- **Rescue Center** memeriksa pola error di PC, dengan opsi membaca maksimum 120 baris log sistem dan crash. Draf ringkasan tidak menyertakan log mentah. Kiriman online memerlukan pratinjau dan konfirmasi.
 
 Sumber teknis untuk pemelihara meliputi [Windows Configuration Manager](https://learn.microsoft.com/en-us/windows/win32/api/cfgmgr32/nf-cfgmgr32-cm_get_device_id_listw), [MediaTek](https://mediatek.gitlab.io/aiot/rity/meta-rity/getting-started/flashing.html), [Preloader USB](https://rxtx.org/device/0e8d-2000-mt65xx-preloader), [referensi USB EDL](https://docs.radxa.com/en/dragon/q6a/getting-started/install-system/usb-system/set-edl-variable) dan [Android Fastbootd](https://source.android.com/docs/core/architecture/bootloader/fastbootd).
 
-## Update 0.3.2
-
-- [x] Kenari siap dipilih di **Forge AI → Pengaturan**. Simpan API key milikmu satu kali dengan **Simpan key**. Pilih **Online** di Diagnosis untuk memakai Kenari.
-- [x] Wizard pemasangan baru dengan bahasa Indonesia dan Inggris.
-- [x] Pilih **Update sekarang** atau **Nanti** saat rilis yang lebih baru tersedia.
-
-[Catatan update dan petunjuk pemasangan](UPDATE-0.3.2.md)
-
-## Update 0.3.1
-
-### Pembaruan
-
-- [x] **Forge AI baru** dengan diagnosis offline dan panduan interaktif.
-- [x] Panel kanan, halaman AI dan jendela mengambang.
-- [x] Model lokal Qwen opsional dan koneksi server online pilihan pengguna.
-- [x] Penyaringan log, pratinjau kiriman dan chat tanpa riwayat permanen.
-- [x] Logo perangkat asli di Ringkasan dan Driver Manager.
-- [x] Perbaikan Android Desktop, Flash Center dan Pembaruan.
-
-[Lihat checklist lengkap dan status pengujian](UPDATE-0.3.1.md) · [Sumber logo](BRANDS.md)
-
-## Mulai menggunakan Forge AI
-
-1. Pilih **Forge AI → Diagnosis**. Coba `ADB unauthorized` atau buka tombol Forge AI di samping error. Diagnosis mengenali pola umum secara lokal. Gunakan tab Panduan untuk berpindah ke menu terkait. Tombol ikon USB meminta izin sebelum membaca info HP. Perintah pemeriksaan bawaan dapat disiapkan di Terminal, lalu perlu ditinjau dan dikonfirmasi sendiri.
-2. Untuk percakapan offline, buka **Unduhan → Unduh AI**. [Qwen 2.5 0.5B Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) berukuran 491 MB dan [llama.cpp b13801 CPU x64](https://github.com/ggml-org/llama.cpp/releases/tag/b13801) sekitar 28 MB. Sisakan ruang tambahan di folder sementara Windows. Forge mencocokkan ukuran dan SHA-256 unduhan bawaan. File parsial bisa dilanjutkan bila server mendukungnya. Lokasi bawaan portable mengikuti ForgeData. Pilih ulang folder khusus jika huruf drive berubah. Untuk model lain, pilih GGUF tepercaya yang cocok untuk percakapan. File impor tidak diverifikasi terhadap katalog.
-3. Pada laptop RAM 4 GB, coba CPU Auto, satu pertanyaan singkat dan batas 128 token. Mesin dimuat per pertanyaan dan dihentikan sesudah menjawab. Proses dibatasi lewat Windows Job Object, pemetaan file dan cache sistem dapat memakai memori tambahan. Model kecil bisa salah atau lambat. Masukan lokal dibatasi 1.450 karakter termasuk instruksi. Istilah teknis bisa tetap berbahasa Inggris.
-4. Auto mendahulukan diagnosis bawaan lalu model lokal. Layanan online bersifat opsional. Jika tidak ada model lokal, Forge bisa menawarkan pratinjau untuk server yang sudah diatur. Kenari memakai rute gratis otomatis. Untuk server lain, isi alamat lengkap HTTPS berakhiran /chat/completions, nama model dan kunci bila diperlukan. Pakai server kompatibel OpenAI yang diizinkan untukmu. Tidak ada akun atau kredit bersama. Forge tidak membeli kredit dan tidak bisa memastikan batas biaya server eksternal. Untuk menjamin tanpa biaya API, gunakan diagnosis atau GGUF lokal.
-5. Lampiran teks TXT, LOG, XML dan JSON dibatasi 5 MiB dan diringkas menjadi cuplikan. Gambar PNG, JPEG dan WebP memerlukan server dengan model visual. Periksa pratinjau teks dan sensor gambar sendiri. Penyaringan identitas bisa terlewat. Online mengirim satu pertanyaan dan lampiran saat dikonfirmasi. Server tujuan bisa mencatat data. Jawaban AI tidak memiliki akses eksekusi. Forge tidak menyimpan chat ke disk. Kunci Kenari tersimpan di Windows Credential Manager pada akun dan PC ini. Key tetap ada setelah aplikasi dihapus. Gunakan **Hapus dari Windows** sebelum menghapus aplikasi jika perlu. Untuk mencabut akses, hapus juga key di dasbor Kenari. Kunci server lain hanya ada selama sesi berjalan.
-6. **Pembaruan → Periksa & pasang** tersedia saat ada Stable lebih baru di repositori resmi. Jalur ini memerlukan rilis GitHub immutable dan SHA-256 aset portable di API GitHub, dengan persetujuan terpisah sebelum mengganti EXE. Jika syarat tidak terpenuhi, unduh paket dari halaman rilis. Sumber khusus tetap memerlukan manifest dan tanda tangan Ed25519. Pilih **Nanti** untuk menunda sampai Forge dibuka kembali. Draf tidak memicu dialog. Alpha dan Beta publik dibuka lewat GitHub Releases.
-
 Sumber pembaruan GitHub yang dituju adalah `riyzz-dev/Nusantara-Forge`. Forge memeriksa nomor versi rilis publik saat dibuka. Pilih **Pembaruan → GitHub Releases** untuk membuka unduhan resmi. Pengaturan lama yang tersimpan tetap dipakai. Untuk kembali ke sumber bawaan, gunakan Reset. Untuk berhenti memeriksa saat startup, hapus centang cek otomatis lalu klik Simpan & cek.
 
-## Panduan 0.3.2 Alpha
+## Panduan 0.5.0 Alpha
 
 Kode Forge gratis dengan lisensi MIT. Versi ini untuk pengujian. Mulai dari Ringkasan dan Mirror. Uji koneksi sebelum mencoba operasi yang mengubah HP.
 
@@ -95,7 +75,7 @@ Untuk setiap rilis baru, naikkan versi di konfigurasi Tauri, Cargo, package.json
 
     node scripts/release.mjs sign "$HOME/forge-private.pem" "src-tauri/target/release/nusantara-forge.exe" release
 
-Gunakan folder release sebagai sumber lokal. Untuk rilis online, unggah forge.json dan forge-update.exe sebagai aset GitHub Releases. Distribusikan isi public.txt lewat saluran tepercaya. Jangan menandatangani installer, ZIP, atau versi lama yang diberi nomor baru. Versi aplikasi harus sama dengan versi manifest dan menyertakan sinyal forge_ready. Script memakai versi src-tauri/tauri.conf.json. Push biasa ke main hanya membuat build. Commit persiapan v0.3.2 Alpha membuat draf. Pilih Alpha, Beta atau Stable saat membuat draf manual. Publikasi memerlukan tinjauan manual. Jika ingin membuat draf lewat GitHub Actions, pemilik repo bisa menyimpan isi PEM di Actions secret FORGE_SIGNING_KEY. Jangan masukkan ke source atau chat. Jalankan Windows x64 dari main secara manual dengan opsi draf. Tinjau hasil sebelum publikasi. Alternatifnya, simpan kunci offline dan tanda tangani secara lokal.
+Gunakan folder release sebagai sumber lokal. Untuk rilis online, unggah forge.json dan forge-update.exe sebagai aset GitHub Releases. Distribusikan isi public.txt lewat saluran tepercaya. Jangan menandatangani installer, ZIP, atau versi lama yang diberi nomor baru. Versi aplikasi harus sama dengan versi manifest dan menyertakan sinyal forge_ready. Script memakai versi src-tauri/tauri.conf.json. Push biasa ke main hanya membuat build. Commit dengan awalan `Prepare v0.5.0 Alpha` membuat draf. Pilih Alpha, Beta atau Stable saat membuat draf manual. Publikasi memerlukan tinjauan manual. Jika ingin membuat draf lewat GitHub Actions, pemilik repo bisa menyimpan isi PEM di Actions secret FORGE_SIGNING_KEY. Jangan masukkan ke source atau chat. Jalankan Windows x64 dari main secara manual dengan opsi draf. Tinjau hasil sebelum publikasi. Alternatifnya, simpan kunci offline dan tanda tangani secara lokal.
 
 ## Flash Center · eksperimental
 Fitur ini menulis langsung ke partisi perangkat. Belum ada uji penulisan fisik. Gunakan Periksa saja bila tidak yakin. Simpan cadangan data dan image pemulihan dari build persis yang terpasang. Salah image dapat menyebabkan HP tidak bisa boot. Jangan lepas kabel atau matikan PC saat menulis.
@@ -117,8 +97,8 @@ Fitur ini menulis langsung ke partisi perangkat. Belum ada uji penulisan fisik. 
 8. Android Desktop membuka jendela scrcpy terpisah. Coba 1280x720, 30 FPS dan Mirror dahulu. Angka resolusi Mirror membatasi sisi terpanjang. Virtual display memakai ukuran yang dipilih. Audio, gamepad, clipboard, launcher dan multitasking mengikuti kemampuan HP dan scrcpy. Tutup jendela untuk menyelesaikan rekaman MP4.
 
 ## Batas Alpha
-- Build lokal Windows x64 lintas platform, profil dev dengan aset produksi. Belum ditandatangani dan belum diuji langsung di Windows atau dengan HP fisik. Windows modifikasi mungkin kehilangan WebView2 atau driver. Tidak ada jaminan semua model berfungsi.
-- Berkas mendukung daftar, masuk folder, unggah dan unduh di /sdcard dengan jalur folder sederhana. Belum dua panel atau drag and drop. Backup APK termasuk split APK yang dapat dibaca, tanpa data pribadi aplikasi. Install untuk satu APK biasa.
+- Paket Windows x64 untuk pengujian. Pemasangan interaktif dan HP fisik perlu diuji. Windows modifikasi mungkin kehilangan WebView2 atau driver. Tidak ada jaminan semua model berfungsi.
+- Berkas mendukung daftar, masuk folder, unggah dan unduh di /sdcard dengan jalur folder sederhana. Gunakan dua panel untuk menyiapkan transfer dengan seret dan lepas. Backup APK termasuk split APK yang dapat dibaca, tanpa data pribadi aplikasi. Install untuk satu APK biasa.
 - Info su dan nama paket hanya indikator. Manager dapat disembunyikan. Treble, ABI dan slot adalah informasi mentah, tidak memastikan kecocokan GSI atau image. Magisk dan KernelSU hanya diunduh. Tidak ada pemasangan root otomatis.
 - RAM dipantau per 6 detik, suhu berasal dari baterai. CPU, perangkat USB dan logcat diperiksa manual. Driver dipasang di Driver Manager setelah persetujuan. Pemindaian USB memerlukan pnputil yang mendukung /enum-devices.
 - Terminal Fastboot terbatas pada informasi dan reboot. Penulisan hanya melalui Flash Center. Belum ada ganti slot, verifikasi kecocokan firmware, pemantauan GPU/FPS, desktop dengan taskbar sendiri, APK pendamping, preview layar terintegrasi, model 3D perangkat, atau tab terminal paralel. Teks teknis dan sebagian tombol tetap berbahasa Inggris.

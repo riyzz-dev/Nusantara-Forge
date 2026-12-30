@@ -693,8 +693,8 @@ export function Rescue({
           <pre>{report}</pre>
           <p>
             {t(
-              "Log mentah tidak disertakan. Cek ringkasan sebelum dikirim. Pilih Online di Forge AI jika ingin memakai Kenari.",
-              "Raw logs are excluded. Review the summary before sending. Select Online in Forge AI to use Kenari.",
+              "Log mentah tidak disertakan. Cek ringkasan sebelum dikirim.",
+              "Raw logs are excluded. Review the summary before sending.",
             )}
           </p>
           <div className="row wrap">

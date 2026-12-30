@@ -22,7 +22,6 @@ with sync_playwright() as p:
       if(c==='locate')return 'C:/tools/'+x.name+'.exe';
       if(c==='rescue_usb')return ports;
       if(c==='partitions')return {'is-userspace':'yes',product:'test','current-slot':'b','slot-unbootable:b':'yes','slot-retry-count:b':'0'};
-      if(c==='ai_assets')return {engine:false,model:false};
       if(c==='driver_action')return [{id:"UNRELATED",code:0,name:"Other USB"},...ports.map(x=>({...x,name:'MediaTek'}))];
       if(c==='plugin:dialog|open')return "D:/official.zip";
       if(c==='firmware')return {path:x.path,sha:"a".repeat(64),size:2000,entries:["payload.bin"],kind:"Android OTA",devices:["sky"],meta:"post-build=example",fullOta:true};

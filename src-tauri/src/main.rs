@@ -241,7 +241,19 @@ fn locate(app: AppHandle, name: String, path: Option<String>) -> R {
     }
     Ok(tool(&app, &name)?.display().to_string())
 }
+static TRANSFER: std::sync::Mutex<u8> = std::sync::Mutex::new(0);
+static WAKE: std::sync::Condvar = std::sync::Condvar::new();
+#[tauri::command]
+fn transfer_control(state: u8) -> Result<(), String> {
+    if state > 2 {
+        return Err("Invalid action".into());
+    }
+    *TRANSFER.lock().map_err(err)? = state;
+    WAKE.notify_all();
+    Ok(())
+}
 fn download(app: AppHandle, id: String) -> R {
+    transfer_control(0)?;
     let _lock = port()?;
     let present = match id.as_str() {
         "platform-tools" => tool(&app, "adb").is_ok() && tool(&app, "fastboot").is_ok(),
@@ -321,6 +333,16 @@ fn download(app: AppHandle, id: String) -> R {
     let mut buf = [0; 65536];
     let mut size = 0;
     loop {
+        {
+            let state = WAKE
+                .wait_while(TRANSFER.lock().map_err(err)?, |flag| *flag == 1)
+                .map_err(err)?;
+            if *state == 2 {
+                drop(f);
+                let _ = fs::remove_file(tmp);
+                return Err("Download cancelled".into());
+            }
+        }
         let n = response.read(&mut buf).map_err(err)?;
         if n == 0 {
             break;
@@ -403,6 +425,7 @@ fn main() {
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
             locate,
             execute,
@@ -412,11 +435,11 @@ fn main() {
             drivers::vendor_link,
             firmware::firmware,
             firmware::partitions,
-            ai::ai_assets,
-            ai::ai_pause,
             ai::ai_ask,
+            lab::inspect_local,
+            lab::notify_done,
+            transfer_control,
             rescue::rescue_usb,
-            kenari::kenari_key,
             update::upgrade,
             update::forge_ready,
             update::official_release,
@@ -435,11 +458,11 @@ fn main() {
 }
 
 mod ai;
-mod kenari;
 mod checks;
 mod drivers;
-mod rescue;
 mod firmware;
+mod lab;
+mod rescue;
 static PORT: std::sync::Mutex<()> = std::sync::Mutex::new(());
 fn port() -> Result<std::sync::MutexGuard<'static, ()>, String> {
     PORT.try_lock()
