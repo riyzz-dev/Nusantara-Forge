@@ -21,7 +21,7 @@ import {
   type Reading,
   type Seen,
   type Usb as Port,
-} from "./rescue";
+} from "./rescueDiagnostics";
 import type { OpenFlash } from "./Flash";
 import { RescueFirmware, Vendor } from "./RescueFirmware";
 import "./rescue.css";

@@ -5,7 +5,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { ExternalLink, FileSearch } from "lucide-react";
 import type { T } from "./Tools";
 import type { OpenFlash } from "./Flash";
-import type { Fields } from "./rescue";
+import type { Fields } from "./rescueDiagnostics";
 
 const sources: [string, string, RegExp][] = [
   ["carlcare", "Infinix / TECNO / itel · Carlcare", /infinix|tecno|\bitel\b/i],
