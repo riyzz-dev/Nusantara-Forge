@@ -111,11 +111,39 @@ export function useAI({
     [pic, image] = useState(""),
     [note, notice] = useState(""),
     [attach, file] = useState(""),
+    [kenari, setKenari] = useState(true),
+    [saved, hasKey] = useState(false),
+    [saving, locking] = useState(true),
+    [credentialError, keyError] = useState(""),
     [key, secret] = useState(""),
-    [url, endpoint] = useState(""),
-    [model, name] = useState(""),
+    [customUrl, endpoint] = useState(""),
+    [customModel, name] = useState(""),
     [preview, review] = useState(""),
     [step, move] = useState(0);
+  const url = kenari ? "https://kenari.id/v1/chat/completions" : customUrl;
+  const model = kenari ? "kenari-free" : customModel;
+  async function credential(action: "status" | "save" | "forget") {
+    locking(true);
+    keyError("");
+    try {
+      const exists = await invoke<boolean>("kenari_key", {
+        action,
+        key: action === "save" ? key : null,
+      });
+      hasKey(exists);
+      if (action !== "status") {
+        secret("");
+        review("");
+      }
+    } catch (e) {
+      keyError(String(e));
+    } finally {
+      locking(false);
+    }
+  }
+  useEffect(() => {
+    void credential("status");
+  }, []);
   const [xy, place] = useState({
     x: Math.max(0, window.innerWidth - 466),
     y: 22,
@@ -359,6 +387,15 @@ export function useAI({
       " as an Android technician. Give the likely cause, a safe check and when to stop.\n" +
       question +
       (attach ? "\nDiagnostic excerpt:\n" + attach : "");
+    if (online && kenari && (!saved || saving || !!key)) {
+      notice(
+        t(
+          "Buka Pengaturan dan simpan API key Kenari dulu. Belum ada data terkirim.",
+          "Save your Kenari API key in Settings first. No data sent.",
+        ),
+      );
+      return;
+    }
     if (online && !approved) {
       if (!/^https:\/\/.+\/chat\/completions$/.test(url) || !model.trim()) {
         notice(
@@ -380,9 +417,10 @@ export function useAI({
         cfg: {
           ...cfg,
           online,
-          url: online ? url : "",
-          model: online ? model : "",
-          key: online ? key : "",
+          kenari: online && kenari,
+          url: online && !kenari ? url : "",
+          model: online && !kenari ? model : "",
+          key: online && !kenari ? key : "",
         },
         prompt: online ? preview : text.slice(0, 1450),
         image: online ? pic : "",
@@ -396,8 +434,24 @@ export function useAI({
     } catch (e) {
       if (id === gen.current) {
         review("");
+        const error = String(e);
+        const limit = /^KENARI_LIMIT (\d+)$/.exec(error);
+        const message =
+          error === "KENARI_AUTH"
+            ? t(
+                "Kenari menolak akses. Cek API key di Pengaturan.",
+                "Kenari denied access. Check your API key in Settings.",
+              )
+            : limit
+              ? t("Batas Kenari tercapai.", "Kenari rate limit reached.") +
+                (Number(limit[1])
+                  ? t(" Coba lagi dalam ", " Retry in ") +
+                    limit[1] +
+                    t(" detik.", " seconds.")
+                  : "")
+              : error;
         notice(
-          String(e) + " · " + t("Coba diagnosis lokal.", "Try local checks."),
+          message + " · " + t("Coba diagnosis lokal.", "Try local checks."),
         );
       }
     } finally {
@@ -602,6 +656,120 @@ export function useAI({
   }
   const prefs = (
     <div className="ai-prefs">
+      <section className="online-prefs">
+        <label>
+          <strong>AI online</strong>
+          <select
+            aria-label="Provider"
+            value={kenari ? "kenari" : "custom"}
+            disabled={saving || pending}
+            onChange={(e) => {
+              setKenari(e.target.value === "kenari");
+              secret("");
+              review("");
+              keyError("");
+            }}
+          >
+            <option value="kenari">Kenari</option>
+            <option value="custom">{t("Server lain", "Custom server")}</option>
+          </select>
+        </label>
+        {kenari ? (
+          <>
+            <small>kenari.id · kenari-free</small>
+            <p>
+              {t(
+                "Simpan sekali di Windows Credential Manager. Key hanya dipakai untuk Kenari di akun Windows dan PC ini, termasuk saat memakai versi portable.",
+                "Save once in Windows Credential Manager. The key is used only for Kenari on this Windows account and PC, including portable installs.",
+              )}
+            </p>
+            {saved && (
+              <div className="row key-saved" role="status">
+                <ShieldCheck size={17} />
+                {t("Key tersimpan di Windows", "Key saved in Windows")}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <p>
+              {t(
+                "Koneksi ini hanya berlaku selama sesi ini.",
+                "This connection lasts for this session only.",
+              )}
+            </p>
+            <input
+              type="url"
+              autoComplete="off"
+              placeholder="https://…/v1/chat/completions"
+              value={url}
+              onChange={(e) => {
+                endpoint(e.target.value.trim());
+                review("");
+              }}
+            />
+            <input
+              placeholder="Model ID"
+              value={model}
+              onChange={(e) => {
+                name(e.target.value.trim());
+                review("");
+              }}
+            />
+          </>
+        )}
+        <input
+          type="password"
+          autoComplete="new-password"
+          spellCheck={false}
+          disabled={pending || (kenari && saving)}
+          maxLength={1024}
+          placeholder={
+            kenari && saved ? t("API key baru", "New API key") : "API key"
+          }
+          value={key}
+          onChange={(e) => {
+            secret(e.target.value.trim());
+            keyError("");
+            review("");
+          }}
+        />
+        {credentialError && <p role="alert">{credentialError}</p>}
+        <div className="row wrap">
+          {kenari && (
+            <button
+              className="white"
+              disabled={pending || saving || !key}
+              onClick={() => credential("save")}
+            >
+              {saved
+                ? t("Ganti key", "Replace key")
+                : t("Simpan key", "Save key")}
+            </button>
+          )}
+          {kenari && saved && (
+            <button
+              disabled={pending || saving}
+              onClick={() => credential("forget")}
+            >
+              {t("Hapus dari Windows", "Remove from Windows")}
+            </button>
+          )}
+          {!kenari && (
+            <button
+              disabled={pending}
+              onClick={() => {
+                secret("");
+                endpoint("");
+                name("");
+                review("");
+              }}
+            >
+              {t("Lupakan koneksi", "Forget connection")}
+            </button>
+          )}
+        </div>
+      </section>
       {downloads}
       <section>
         <h3>{t("Kinerja lokal", "Local performance")}</h3>
@@ -649,43 +817,6 @@ export function useAI({
             <option value="en">English</option>
           </select>
         </label>
-      </section>
-      <section>
-        <h3>Online · {t("Opsional", "Optional")}</h3>
-        <p>
-          {t(
-            "Gunakan server pribadi kompatibel OpenAI atau penyedia gratis yang mengizinkan aksesmu. Cek kuota sendiri. Forge tidak membeli kredit. Pengaturan online hanya untuk sesi ini.",
-            "Use a personal OpenAI-compatible server or an eligible free provider. Check quotas. Forge does not buy credits. Online settings last for this session.",
-          )}
-        </p>
-        <input
-          type="url"
-          autoComplete="off"
-          placeholder="https://…/v1/chat/completions"
-          value={url}
-          onChange={(e) => endpoint(e.target.value.trim())}
-        />
-        <input
-          placeholder="Model ID"
-          value={model}
-          onChange={(e) => name(e.target.value.trim())}
-        />
-        <input
-          autoComplete="off"
-          type="password"
-          placeholder="API key"
-          value={key}
-          onChange={(e) => secret(e.target.value.trim())}
-        />
-        <button
-          onClick={() => {
-            secret("");
-            endpoint("");
-            name("");
-          }}
-        >
-          {t("Lupakan koneksi", "Forget connection")}
-        </button>
       </section>
     </div>
   );

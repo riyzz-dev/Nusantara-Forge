@@ -290,3 +290,13 @@ header > span {
     margin-top: 4px;
   }
 }
+.online-prefs label {
+  margin-top: 0;
+}
+.online-prefs .key-saved {
+  color: #82e5b4;
+  margin-bottom: 12px;
+}
+.online-prefs [role="alert"] {
+  color: #ffab9a;
+}

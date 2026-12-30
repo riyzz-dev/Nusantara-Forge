@@ -8,7 +8,7 @@ fn client() -> Res<reqwest::blocking::Client> {
         .https_only(true)
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(300))
-        .user_agent("NusantaraForge/0.3.1")
+        .user_agent(concat!("NusantaraForge/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(err)
 }
@@ -176,25 +176,17 @@ pub fn helper() -> bool {
 // A public release may be announced even before the publisher configures signing.
 // This read-only check never supplies an executable to the installer.
 #[tauri::command]
-pub async fn official_release() -> R {
+pub async fn official_release() -> Res<Value> {
     tauri::async_runtime::spawn_blocking(|| {
-        let response = client()?
-            .get("https://api.github.com/repos/riyzz-dev/Nusantara-Forge/releases/latest")
+        let items: Vec<Value> = client()?
+            .get("https://api.github.com/repos/riyzz-dev/Nusantara-Forge/releases?per_page=30")
             .timeout(Duration::from_secs(18))
             .send()
-            .map_err(err)?;
-        if response.status().as_u16() == 404 {
-            return Ok(String::new());
-        }
-        let data: Value = response
-            .error_for_status()
+            .and_then(|r| r.error_for_status())
             .map_err(err)?
             .json()
             .map_err(err)?;
-        let tag = data["tag_name"].as_str().ok_or("Missing release tag")?;
-        let value = tag.strip_prefix('v').unwrap_or(tag);
-        version(value)?;
-        Ok(value.to_owned())
+        announcement(&items, env!("CARGO_PKG_VERSION"))
     })
     .await
     .map_err(err)?

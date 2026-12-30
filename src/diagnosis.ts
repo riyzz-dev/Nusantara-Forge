@@ -5,7 +5,7 @@ export function scrub(s: string) {
       /(authorization\s*[:=]\s*|bearer\s+|(?:api[_-]?key|password|secret|token|imei\d?|android_id|(?:ro\.)?(?:boot\.)?serial(?:no|number)?)\b[\]"'\s:=\[]+)[^\r\n,;]+/gi,
       "$1[hidden]",
     )
-    .replace(/\b(?:sk-|ghp_|github_pat_|hf_)[a-z0-9_-]{8,}/gi, "[key]")
+    .replace(/\b(?:kn-|sk-|ghp_|github_pat_|hf_)[a-z0-9_-]{8,}/gi, "[key]")
     .replace(/[\w.+%-]+@[\w.-]+\.[a-z]{2,}/gi, "[email]")
     .replace(/\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b/g, "[IP]")
     .replace(/\b(?:[a-f0-9]{2}:){5}[a-f0-9]{2}\b/gi, "[MAC]")

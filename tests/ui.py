@@ -14,8 +14,14 @@ with sync_playwright() as p:
  calls.push([c,x]);
  if(c==='ai_assets')return {engine:false,model:false,dir:'ForgeAI',cpu:2,ram:4096,free:2048,partial:0}
  if(c==='ai_ask')return 'Test answer'
- if(c==='official_release')return '0.3.1';
- if(c==='upgrade')return {newer:true,manifest:{version:'0.3.2',size:1048576,sha256:'a'.repeat(64)}};
+ if(c==='official_release')return JSON.parse(localStorage.mockRelease||'null');
+ if(c==='official_package')return {version:x.requested,size:1048576,sha256:'a'.repeat(64)};
+ if(c==='kenari_key'){
+  if(x.action==='save') sessionStorage.mockStored='1';
+  if(x.action==='forget') delete sessionStorage.mockStored;
+  return !!sessionStorage.mockStored
+ }
+ if(c==='upgrade')return {newer:true,manifest:{version:'0.3.3',size:1048576,sha256:'a'.repeat(64)}};
  if(c==='driver_action'){
   if(x.action==='scan')return [{name:'Infinix',id:'TEST',code:28,signed:false}];
   if(x.action==='updates')return [{title:'USB test',id:'GUID',size:1024,accepted:true}];
@@ -51,6 +57,38 @@ with sync_playwright() as p:
  page.get_by_text("ADB · Unauthorized",exact=True).wait_for()
  assert not page.evaluate("calls.some(([c])=>c==='ai_ask')")
  click("Pengaturan")
+ assert page.locator('select[aria-label="Provider"]').input_value()=="kenari"
+ page.locator('input[placeholder="API key"]').fill("dummy-key-for-test")
+ click("Simpan key")
+ page.get_by_text("Key tersimpan di Windows").wait_for()
+ assert not page.locator('.online-prefs input').input_value()
+ assert "dummy-key-for-test" not in page.evaluate("JSON.stringify(localStorage)")
+ page.reload()
+ page.wait_for_selector('header select option[value="adbPHONE"]',state='attached')
+ page.locator('header select').select_option('adbPHONE')
+ page.locator("aside button[title='Forge AI']").click()
+ click("Pengaturan")
+ page.get_by_text("Key tersimpan di Windows").wait_for()
+ click("Diagnosis")
+ page.locator('.ai-input select').select_option("online")
+ page.locator('.ai-input textarea').fill("test kn-dummy-secret-value")
+ page.locator('button[title=Kirim]').click()
+ page.locator('.ai-review').wait_for()
+ assert "dummy-secret" not in page.locator(".ai-review textarea").input_value()
+ assert not page.evaluate("calls.some(([c])=>c==='ai_ask')")
+ click("Kirim ke server")
+ page.get_by_text("Test answer",exact=True).wait_for()
+ assert page.evaluate("calls.some(([c,x])=>c==='ai_ask'&&x.cfg.kenari&&!x.cfg.key&&!x.cfg.url)")
+ click("Pengaturan")
+ click("Hapus dari Windows")
+ page.get_by_text("Key tersimpan di Windows").wait_for(state="detached")
+ page.reload()
+ page.wait_for_selector('header select option[value="adbPHONE"]',state='attached')
+ page.locator('header select').select_option('adbPHONE')
+ page.locator("aside button[title='Forge AI']").click()
+ click("Pengaturan")
+ assert not page.evaluate("sessionStorage.mockStored")
+ page.locator('select[aria-label="Provider"]').select_option("custom")
  page.locator('input[placeholder^="https://"]').fill('https://example.invalid/v1/chat/completions')
  page.locator('input[placeholder="Model ID"]').fill('test-model')
  page.locator('input[placeholder="API key"]').fill('private-test')
@@ -155,8 +193,11 @@ with sync_playwright() as p:
  assert page.evaluate("calls.filter(([c])=>c==='upgrade').length===1")
  page.reload()
  page.wait_for_function("calls.some(([c])=>c==='upgrade')")
+ page.locator("dialog[open]").wait_for()
+ click("Nanti")
  page.wait_for_selector("header .newRelease")
- assert '0.3.2' in page.locator("header .newRelease").inner_text()
+ assert not page.evaluate("calls.some(([c,x])=>c==='upgrade'&&x.expected)")
+ assert '0.3.3' in page.locator("header .newRelease").inner_text()
  page.locator('aside button[title="Pembaruan"]').click()
  click('Reset')
  assert page.evaluate('!localStorage.forgeSource')
@@ -169,6 +210,31 @@ with sync_playwright() as p:
  page.evaluate("window.failFB=false")
  click("Coba lagi")
  page.wait_for_selector('.scanError',state='detached')
+ assert not page.locator("dialog[open]").count()
+ page.evaluate("localStorage.mockRelease=JSON.stringify({version:'0.3.4-alpha',direct:false})")
+ page.reload()
+ click("Update sekarang")
+ page.wait_for_function("calls.some(([c])=>c==='open_releases')")
+ assert not page.evaluate("calls.some(([c])=>c==='official_package')")
+ page.evaluate("localStorage.mockRelease=JSON.stringify({version:'0.3.4',direct:true})")
+ page.reload()
+ page.locator('dialog[open]').wait_for()
+ page.keyboard.press("Escape")
+ page.locator('dialog[open]').wait_for(state="detached")
+ assert not page.evaluate("calls.some(([c])=>c==='official_package')")
+ page.reload()
+ click("Update sekarang")
+ page.wait_for_function("calls.some(([c])=>c==='plugin:dialog|message')")
+ assert not page.evaluate("calls.some(([c,x])=>c==='official_package'&&x.expected)")
+ page.reload()
+ page.evaluate("window.yes=true")
+ click("Update sekarang")
+ page.wait_for_function("calls.some(([c,x])=>c==='official_package'&&x.expected?.version==='0.3.4')")
+ page.evaluate("localStorage.forgeSource=JSON.stringify({auto:false})")
+ page.reload()
+ page.wait_for_function("calls.some(([c])=>c==='forge_ready')")
+ assert not page.evaluate("calls.some(([c])=>c==='official_release')")
+ print("PASS Kenari save, forget, preview and startup prompt, manual updates, confirmation and opt-out")
  assert not errors,errors
  print("PASS navigation, tools, mirror, fullscreen, preflight, cancel")
  b.close()

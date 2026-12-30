@@ -1,14 +1,28 @@
 Unicode True
-Name "Nusantara Forge 0.3.1 Alpha"
-OutFile "../Nusantara-Forge-Setup-0.3.1-x64.exe"
+!include "MUI2.nsh"
+Name "Nusantara Forge 0.3.2 Alpha"
+OutFile "../Nusantara-Forge-Setup-0.3.2-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\Nusantara Forge"
 RequestExecutionLevel user
-Icon "src-tauri/icons/icon.ico"
-SetCompressor zlib
-Page directory
-Page instfiles
-UninstPage uninstConfirm
-UninstPage instfiles
+SetCompressor /SOLID lzma
+!define MUI_ICON "src-tauri/icons/icon.ico"
+!define MUI_UNICON "src-tauri/icons/icon.ico"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "src-tauri/installer/sidebar.bmp"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP "src-tauri/installer/header.bmp"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\Nusantara-Forge.exe"
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "Indonesian"
+!insertmacro MUI_LANGUAGE "English"
+Function .onInit
+ !insertmacro MUI_LANGDLL_DISPLAY
+FunctionEnd
 Section
  SetOutPath "$INSTDIR"
  File "../portable/Nusantara-Forge.exe"

@@ -15,6 +15,37 @@ pub fn version(v: &str) -> Res<[u32; 3]> {
     }
     Ok(out)
 }
+// This build follows the Alpha channel. Only recognize our publisher's tag formats.
+// A stable release supersedes beta and alpha of the same numeric version.
+pub fn announcement(items: &[Value], current: &str) -> Res<Value> {
+    let installed = (version(current)?, 0u8);
+    let best = items
+        .iter()
+        .filter_map(|item| {
+            if item["draft"] != false {
+                return None;
+            }
+            let tag = item["tag_name"].as_str()?.strip_prefix('v')?;
+            let (number, rank) = match tag.split_once('-') {
+                Some((n, "alpha")) if item["prerelease"] == true => (n, 0u8),
+                Some((n, "beta")) if item["prerelease"] == true => (n, 1),
+                None if item["prerelease"] == false => (tag, 2),
+                _ => return None,
+            };
+            let order = (version(number).ok()?, rank);
+            if order <= installed {
+                return None;
+            }
+            let direct = rank == 2 && order.0 > installed.0 && item["immutable"] == true;
+            Some((order, tag, direct))
+        })
+        .max_by_key(|entry| entry.0);
+    Ok(match best {
+        Some((_, tag, direct)) => serde_json::json!({"version": tag, "direct": direct}),
+        None => Value::Null,
+    })
+}
+
 pub fn repo(s: &str) -> bool {
     let parts: Vec<_> = s.split('/').collect();
     parts.len() == 2
@@ -57,6 +88,34 @@ pub fn verify(m: &Value, key: &str) -> Res<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn alpha_announcements() {
+        use serde_json::json;
+        let row = |tag: &str, pre: bool, draft: bool| {
+            json!({
+                "tag_name":tag, "draft":draft, "prerelease":pre, "immutable":true
+            })
+        };
+        let mut items = vec![
+            row("v0.3.2-alpha", true, false),
+            row("v0.4.0", false, true),
+            row("v0.5.0-rc", true, false),
+            row("v0.2.2", false, false),
+        ];
+        assert!(announcement(&items, "0.3.2").unwrap().is_null());
+        items.push(row("v0.3.2", false, false));
+        assert_eq!(announcement(&items, "0.3.2").unwrap()["direct"], false);
+        items.push(row("v0.3.10-alpha", true, false));
+        items.push(row("v0.3.9", false, false));
+        assert_eq!(
+            announcement(&items, "0.3.2").unwrap(),
+            json!({"version":"0.3.10-alpha","direct":false})
+        );
+        items.push(row("v0.3.10", false, false));
+        assert_eq!(announcement(&items, "0.3.2").unwrap()["direct"], true);
+        items.last_mut().unwrap()["immutable"] = json!(false);
+        assert_eq!(announcement(&items, "0.3.2").unwrap()["direct"], false);
+    }
     #[test]
     fn fields() {
         assert!(version("0.10.0").unwrap() > version("0.9.1").unwrap());

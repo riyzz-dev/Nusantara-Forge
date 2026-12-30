@@ -252,7 +252,7 @@ fn download(app: AppHandle, id: String) -> R {
         return Ok("Tools detected · memakai instalasi yang tersedia".into());
     }
     let client = reqwest::blocking::Client::builder()
-        .user_agent("NusantaraForge/0.3.1")
+        .user_agent(concat!("NusantaraForge/", env!("CARGO_PKG_VERSION")))
         .https_only(true)
         .timeout(Duration::from_secs(300))
         .build()
@@ -415,6 +415,7 @@ fn main() {
             ai::ai_assets,
             ai::ai_pause,
             ai::ai_ask,
+            kenari::kenari_key,
             update::upgrade,
             update::forge_ready,
             update::official_release,
@@ -433,6 +434,7 @@ fn main() {
 }
 
 mod ai;
+mod kenari;
 mod checks;
 mod drivers;
 mod firmware;

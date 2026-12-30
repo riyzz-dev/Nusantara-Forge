@@ -10,6 +10,7 @@ import {
   Drivers,
 } from "./Tools";
 import { History as HistoryIcon } from "lucide-react";
+import { version } from "../package.json";
 import { useUpdates } from "./Updates";
 import { CloudDownload } from "lucide-react";
 import { Flash } from "./Flash";
@@ -500,7 +501,7 @@ function App() {
         .sort(),
     );
   }
-  const updates = useUpdates(t);
+  const updates = useUpdates(t, () => go(9));
   const ai = useAI({
     t,
     page,
@@ -529,7 +530,7 @@ function App() {
   );
   return (
     <div className={"app " + (small ? "mini " : "") + (motion ? "" : "still")}>
-      {updates.overlay}
+      {!intro && updates.overlay}
       {page !== 12 && ai.ui}
       <aside>
         <div className="brand">
@@ -565,7 +566,7 @@ function App() {
         <footer>
           <b>R</b>
           <span>
-            Riyzz<small>v0.3.1 Alpha</small>
+            Riyzz<small>v{version} Alpha</small>
           </span>
         </footer>
       </aside>

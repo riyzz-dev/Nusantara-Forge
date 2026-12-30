@@ -75,7 +75,7 @@ fn fetch(app: &AppHandle, dir: &Path, a: &Asset) -> Result<(), String> {
             .https_only(true)
             .connect_timeout(Duration::from_secs(20))
             .timeout(Duration::from_secs(3600))
-            .user_agent("NusantaraForge/0.3.1")
+            .user_agent(concat!("NusantaraForge/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(err)?;
         let mut req = client.get(a.url);
@@ -388,7 +388,16 @@ fn answer(app: AppHandle, cfg: Value, prompt: String, image: String) -> R {
     {
         return Err("Invalid AI input".into());
     }
-    let (_worker, url, key, model) = if online {
+    let use_kenari = online && cfg["kenari"] == true;
+    let (_worker, url, key, model) = if use_kenari {
+        // Stored credentials can only reach the fixed free route, never a custom URL.
+        (
+            None,
+            kenari::URL.to_owned(),
+            kenari::saved()?,
+            kenari::MODEL.to_owned(),
+        )
+    } else if online {
         let url = reqwest::Url::parse(cfg["url"].as_str().unwrap_or("")).map_err(err)?;
         if url.scheme() != "https"
             || !url.username().is_empty()
@@ -428,6 +437,20 @@ fn answer(app: AppHandle, cfg: Value, prompt: String, image: String) -> R {
     }
     let resp = r.send().map_err(|_| "AI connection failed")?;
     if !resp.status().is_success() {
+        if use_kenari {
+            match resp.status().as_u16() {
+                401 | 403 => return Err("KENARI_AUTH".into()),
+                429 => {
+                    let seconds = resp
+                        .headers()
+                        .get("retry-after")
+                        .and_then(|s| s.to_str().ok()?.parse::<u32>().ok())
+                        .unwrap_or(0);
+                    return Err(format!("KENARI_LIMIT {seconds}"));
+                }
+                _ => {}
+            }
+        }
         return Err(format!("AI HTTP {}", resp.status()));
     }
     let v: Value = serde_json::from_reader(resp.take(1_000_000)).map_err(err)?;

@@ -631,3 +631,34 @@ aside button {
     padding: 13px;
   }
 }
+.update-prompt {
+  margin: auto;
+  width: min(410px, 90vw);
+  padding: 24px;
+  color: #f6f6f7;
+  border: 1px solid #393a40;
+  background: #18191d;
+  border-radius: 16px;
+  box-shadow: 0 24px 70px #0009;
+}
+.update-prompt::backdrop {
+  background: #08090bc9;
+}
+.update-prompt .row:first-child {
+  color: #bcbfc9;
+  font-size: 13px;
+}
+.update-prompt h2 {
+  margin: 17px 0 10px;
+}
+.update-prompt strong {
+  color: #8be5bd;
+}
+.update-prompt p {
+  line-height: 1.55;
+  margin: 16px 0 24px;
+  color: #c6c8ce;
+}
+.update-prompt .row:last-child {
+  justify-content: flex-end;
+}

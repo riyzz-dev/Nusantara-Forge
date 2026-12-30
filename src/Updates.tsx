@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import { version } from "../package.json";
+import React, { useEffect, useState, useRef } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
@@ -32,17 +33,76 @@ function load(): Config {
   }
 }
 const mb = (n: number) => (n / 1048576).toFixed(2);
-export function useUpdates(t: (a: string, b: string) => string) {
+type Translate = (a: string, b: string) => string;
+type Announcement = { version: string; direct: boolean };
+function UpdatePrompt({
+  t,
+  target,
+  manual,
+  later,
+  start,
+}: {
+  t: Translate;
+  target: string;
+  manual: boolean;
+  later: () => void;
+  start: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby="release-title"
+      className="update-prompt"
+      onCancel={later}
+    >
+      <div className="row">
+        <Download size={18} /> Nusantara Forge
+      </div>
+      <h2 id="release-title">{t("Pembaruan tersedia", "Update available")}</h2>
+      <div className="row">
+        <small>v{version} Alpha</small> → <strong>v{target}</strong>
+      </div>
+      <p>
+        {manual
+          ? t(
+              "Buka GitHub Releases untuk mengunduh Setup atau ZIP portable. Simpan pekerjaan lalu tutup Forge sebelum memasang.",
+              "Open GitHub Releases for Setup or the portable ZIP. Save your work and close Forge before installing.",
+            )
+          : t(
+              "Simpan pekerjaan dan tutup sesi Android Desktop. Forge akan meminta konfirmasi sebelum memasang dan mulai ulang.",
+              "Save your work and close Android Desktop. Forge will ask before installing and restarting.",
+            )}
+      </p>
+      <div className="row">
+        <button onClick={later}>{t("Nanti", "Later")}</button>
+        <button className="white" onClick={start}>
+          {t("Update sekarang", "Update now")}
+        </button>
+      </div>
+    </dialog>
+  );
+}
+export function useUpdates(t: Translate, openUpdates: () => void) {
   const [cfg, set] = useState(load),
     [status, msg] = useState(""),
     [release, available] = useState<Manifest | null>(null),
     [busy, work] = useState(""),
     [progress, report] = useState([0, 0, 0]),
     [result, notice] = useState("");
-  const [announced, announce] = useState("");
+  const [announcement, announce] = useState<Announcement | null>(null);
+  const [prompt, showPrompt] = useState(false);
+  const announced = announcement?.version;
+  const openReleases = () =>
+    invoke("open_releases").catch((e) => msg(String(e)));
   const publicOnly = !cfg.local && cfg.repo === official && !cfg.key;
   const edit = (v: Partial<Config>) => {
-    announce("");
+    announce(null);
     set({ ...cfg, ...v });
     available(null);
     msg("");
@@ -51,7 +111,7 @@ export function useUpdates(t: (a: string, b: string) => string) {
     publicOnly ||
     (/^[0-9a-f]{64}$/i.test(cfg.key) && !!(cfg.local ? cfg.folder : cfg.repo));
   async function installOfficial() {
-    if (busy || !publicOnly || !announced) return;
+    if (busy || !publicOnly || !announcement?.direct || !announced) return;
     work("check");
     msg("");
     report([0, 0, 0]);
@@ -83,7 +143,7 @@ export function useUpdates(t: (a: string, b: string) => string) {
       work("");
     }
   }
-  async function check(install = false) {
+  async function check(install = false, startup = false) {
     if (!valid || busy) return;
     const expected = install ? release : null;
     if (
@@ -105,25 +165,19 @@ export function useUpdates(t: (a: string, b: string) => string) {
     try {
       if (publicOnly) {
         if (install) return;
-        const version = await invoke<string>("official_release");
-        const latest = version.split(".").map(Number);
-        const current = "0.3.1".split(".").map(Number);
-        const different = latest.findIndex((n, i) => n !== current[i]);
-        const newer =
-          version && different >= 0 && latest[different] > current[different];
-        announce(newer ? version : "");
+        const item = await invoke<Announcement | null>("official_release");
+        announce(item);
+        if (startup && item) showPrompt(true);
         msg(
-          !version
-            ? t("Belum ada rilis publik.", "No public releases yet.")
-            : newer
-              ? t(
-                  "Versi baru tersedia di GitHub.",
-                  "A new release is available on GitHub.",
-                )
-              : t(
-                  "Tidak ada rilis Stable yang lebih baru.",
-                  "No newer Stable release.",
-                ),
+          item
+            ? t(
+                "Versi baru tersedia di GitHub.",
+                "A new release is available on GitHub.",
+              )
+            : t(
+                "Tidak ada versi yang lebih baru.",
+                "No newer version available.",
+              ),
         );
         return;
       }
@@ -138,6 +192,7 @@ export function useUpdates(t: (a: string, b: string) => string) {
       );
       if (install) return;
       available(r.newer ? r.manifest : null);
+      if (startup && r.newer) showPrompt(true);
       if (!r.newer)
         msg(
           t("Tidak ada versi yang lebih baru.", "No newer version available."),
@@ -157,7 +212,7 @@ export function useUpdates(t: (a: string, b: string) => string) {
         if (v) notice(v);
       })
       .catch((e) => msg(String(e)));
-    if (cfg.auto && valid) void check();
+    if (cfg.auto && valid) void check(false, true);
     return () => {
       sub.then((off) => off());
     };
@@ -178,7 +233,7 @@ export function useUpdates(t: (a: string, b: string) => string) {
       <section>
         <div className="row">
           <ShieldCheck />
-          <strong>Nusantara Forge　0.3.1 Alpha</strong>
+          <strong>Nusantara Forge　{version} Alpha</strong>
           <div className="fill" />
           <small>Windows x64</small>
         </div>
@@ -198,11 +253,11 @@ export function useUpdates(t: (a: string, b: string) => string) {
           <>
             <p>
               {t(
-                "Pembaruan langsung tersedia untuk rilis Stable resmi yang dikunci di GitHub. Alpha dan Beta diperiksa terpisah melalui GitHub Releases.",
+                "Pembaruan langsung tersedia untuk rilis Stable resmi yang dikunci di GitHub. Untuk Alpha, Beta atau rilis yang belum dikunci, unduh lewat GitHub Releases.",
                 "In-app upgrades require immutable official Stable releases. Browse Alpha and Beta on GitHub Releases.",
               )}
             </p>
-            {announced && (
+            {announcement?.direct && (
               <button
                 className="white"
                 disabled={!!busy}
@@ -212,11 +267,7 @@ export function useUpdates(t: (a: string, b: string) => string) {
                 {t("Periksa & pasang", "Review & install")} v{announced}
               </button>
             )}
-            <button
-              onClick={() =>
-                invoke("open_releases").catch((e) => msg(String(e)))
-              }
-            >
+            <button onClick={openReleases}>
               <Download />
               GitHub Releases {announced && "· v" + announced}
             </button>
@@ -338,7 +389,7 @@ export function useUpdates(t: (a: string, b: string) => string) {
             <button
               onClick={() => {
                 localStorage.removeItem("forgeSource");
-                announce("");
+                announce(null);
                 set(empty);
                 available(null);
                 msg("");
@@ -368,6 +419,20 @@ export function useUpdates(t: (a: string, b: string) => string) {
           </p>
         </section>
       </div>
+    ) : prompt && (announced || release) ? (
+      <UpdatePrompt
+        t={t}
+        target={announced || release!.version}
+        manual={publicOnly && !announcement?.direct}
+        later={() => showPrompt(false)}
+        start={() => {
+          showPrompt(false);
+          openUpdates();
+          if (!publicOnly) void check(true);
+          else if (announcement?.direct) void installOfficial();
+          else void openReleases();
+        }}
+      />
     ) : null;
   return { badge, content, overlay };
 }
