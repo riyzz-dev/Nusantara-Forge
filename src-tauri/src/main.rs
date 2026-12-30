@@ -415,6 +415,7 @@ fn main() {
             ai::ai_assets,
             ai::ai_pause,
             ai::ai_ask,
+            rescue::rescue_usb,
             kenari::kenari_key,
             update::upgrade,
             update::forge_ready,
@@ -437,6 +438,7 @@ mod ai;
 mod kenari;
 mod checks;
 mod drivers;
+mod rescue;
 mod firmware;
 static PORT: std::sync::Mutex<()> = std::sync::Mutex::new(());
 fn port() -> Result<std::sync::MutexGuard<'static, ()>, String> {

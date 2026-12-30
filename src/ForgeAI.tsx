@@ -1148,6 +1148,28 @@ export function useAI({
   return {
     downloads,
     ui,
+    occupied: pending || !!preview,
+    rescue: (draft: string) => {
+      if (pending || preview) return;
+      view(0);
+      position("right");
+      if (prompt.trim() || attach || pic) {
+        notice(
+          t(
+            "Selesaikan atau bersihkan draf ini, lalu pilih Siapkan di Forge AI lagi.",
+            "Finish or clear this draft, then choose Prepare in Forge AI again.",
+          ),
+        );
+        return;
+      }
+      type(redact(draft));
+      notice(
+        t(
+          "Ringkasan Rescue Center siap ditinjau. Belum dikirim.",
+          "Rescue Center summary ready for review. Nothing sent.",
+        ),
+      );
+    },
     open: () => {
       if (full) view(0);
       else position(dock ? "" : "right");

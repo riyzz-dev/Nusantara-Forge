@@ -97,6 +97,8 @@ fn catalog(
     let mut entries = vec![];
     let mut meta = String::new();
     let mut kind = ext.to_uppercase();
+    let mut payload = false;
+    let mut targets = Vec::new();
     match ext.as_str() {
         "zip" => {
             let mut z = zip::ZipArchive::new(&mut f).map_err(err)?;
@@ -109,11 +111,10 @@ fn catalog(
             if !meta.is_empty() {
                 kind = "Android OTA".into()
             }
-            if action == "ota"
-                && !(z.file_names().any(|n| {
-                    n == "payload.bin" || n == "META-INF/com/google/android/update-binary"
-                }))
-            {
+            payload = z
+                .file_names()
+                .any(|n| n == "payload.bin" || n == "META-INF/com/google/android/update-binary");
+            if action == "ota" && !payload {
                 return Err("Missing OTA payload".into());
             }
         }
@@ -175,13 +176,36 @@ fn catalog(
             }
             .into();
             entries.push(format!("Header · {magic:02X?}"));
+            if ext == "img" && size >= 64 {
+                let mut header = [0; 64];
+                f.rewind().map_err(err)?;
+                f.read_exact(&mut header).map_err(err)?;
+                for part in ["boot", "init_boot", "vendor_boot", "recovery"] {
+                    if checks::header(part, &header, size, size).is_ok() {
+                        targets.push(part);
+                    }
+                }
+            }
         }
     }
     stage(&app, "SHA-256");
     let sha = hash(&app, &mut f, size)?;
     if action == "inspect" {
+        // Only a preliminary format check. A device-specific preflight is still required.
+        let ota_devices: Vec<_> = meta
+            .lines()
+            .filter_map(|line| line.strip_prefix("pre-device="))
+            .flat_map(|s| s.split('|'))
+            .filter(|d| !d.is_empty())
+            .take(32)
+            .collect();
+        let full_ota = payload
+            && ota_devices
+                .first()
+                .is_some_and(|d| checks::ota(&meta, d).is_ok());
         return Ok(
-            json!({"path":path,"kind":kind,"size":size,"sha":sha,"entries":entries,"meta":meta}),
+            json!({"path":path,"kind":kind,"size":size,"sha":sha,"entries":entries,
+            "meta":meta,"fullOta":full_ota,"devices":ota_devices,"targets":targets}),
         );
     }
     if action != "ota"
@@ -269,6 +293,12 @@ pub async fn partitions(app: AppHandle, serial: String) -> ResultV {
                     "product",
                     "current-slot",
                     "slot-count",
+                    "slot-successful:a",
+                    "slot-successful:b",
+                    "slot-unbootable:a",
+                    "slot-unbootable:b",
+                    "slot-retry-count:a",
+                    "slot-retry-count:b",
                     "unlocked",
                     "is-userspace",
                     "variant",

@@ -267,9 +267,17 @@ export function BrandMark({ model }: { model: string }) {
     <strong>N</strong>
   );
 }
-export function Drivers({ model, t }: { model: string; t: T }) {
+export function Drivers({
+  model,
+  t,
+  initialId = "",
+}: {
+  model: string;
+  t: T;
+  initialId?: string;
+}) {
   const [usb, devices] = useState<UsbDevice[]>([]),
-    [id, choose] = useState(""),
+    [id, choose] = useState(initialId),
     [offers, setOffers] = useState<Offer[]>([]),
     [busy, work] = useState(""),
     [result, msg] = useState(""),
@@ -286,8 +294,8 @@ export function Drivers({ model, t }: { model: string; t: T }) {
     setOffers([]);
     choose(
       (prev) =>
-        rows.find((x) => x.id === prev)?.id ||
-        (rows.length === 1 ? rows[0].id : ""),
+        rows.find((x) => x.id.toUpperCase() === prev.toUpperCase())?.id ||
+        (!initialId && rows.length === 1 ? rows[0].id : ""),
     );
   }
   async function task(action: string, fn: () => Promise<string>) {

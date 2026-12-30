@@ -12,6 +12,7 @@ with sync_playwright() as p:
  page.on("pageerror",lambda e: errors.append(str(e)))
  page.add_init_script("""localStorage.seen='1';window.isTauri=true;window.__TAURI_EVENT_PLUGIN_INTERNALS__={unregisterListener:()=>{}};window.calls=[];window.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async(c,x)=>{
  calls.push([c,x]);
+ if(c==='rescue_usb')return [];
  if(c==='ai_assets')return {engine:false,model:false,dir:'ForgeAI',cpu:2,ram:4096,free:2048,partial:0}
  if(c==='ai_ask')return 'Test answer'
  if(c==='official_release')return JSON.parse(localStorage.mockRelease||'null');
@@ -21,7 +22,7 @@ with sync_playwright() as p:
   if(x.action==='forget') delete sessionStorage.mockStored;
   return !!sessionStorage.mockStored
  }
- if(c==='upgrade')return {newer:true,manifest:{version:'0.3.3',size:1048576,sha256:'a'.repeat(64)}};
+ if(c==='upgrade')return {newer:true,manifest:{version:'0.4.1',size:1048576,sha256:'a'.repeat(64)}};
  if(c==='driver_action'){
   if(x.action==='scan')return [{name:'Infinix',id:'TEST',code:28,signed:false}];
   if(x.action==='updates')return [{title:'USB test',id:'GUID',size:1024,accepted:true}];
@@ -44,7 +45,7 @@ with sync_playwright() as p:
  page.wait_for_selector('header select option[value="fastbootTEST123"]',state='attached')
  for w,h in [(1080,680),(800,540)]:
   page.set_viewport_size({"width":w,"height":h})
-  for i in range(13):
+  for i in range(14):
    page.locator('aside button').nth(i).click()
    assert page.locator('article').evaluate('e=>e.scrollWidth<=e.clientWidth'),(i,w)
  page.locator('header select').select_option('adbPHONE')
@@ -197,7 +198,7 @@ with sync_playwright() as p:
  click("Nanti")
  page.wait_for_selector("header .newRelease")
  assert not page.evaluate("calls.some(([c,x])=>c==='upgrade'&&x.expected)")
- assert '0.3.3' in page.locator("header .newRelease").inner_text()
+ assert '0.4.1' in page.locator("header .newRelease").inner_text()
  page.locator('aside button[title="Pembaruan"]').click()
  click('Reset')
  assert page.evaluate('!localStorage.forgeSource')
@@ -211,12 +212,12 @@ with sync_playwright() as p:
  click("Coba lagi")
  page.wait_for_selector('.scanError',state='detached')
  assert not page.locator("dialog[open]").count()
- page.evaluate("localStorage.mockRelease=JSON.stringify({version:'0.3.4-alpha',direct:false})")
+ page.evaluate("localStorage.mockRelease=JSON.stringify({version:'0.4.2-alpha',direct:false})")
  page.reload()
  click("Update sekarang")
  page.wait_for_function("calls.some(([c])=>c==='open_releases')")
  assert not page.evaluate("calls.some(([c])=>c==='official_package')")
- page.evaluate("localStorage.mockRelease=JSON.stringify({version:'0.3.4',direct:true})")
+ page.evaluate("localStorage.mockRelease=JSON.stringify({version:'0.4.2',direct:true})")
  page.reload()
  page.locator('dialog[open]').wait_for()
  page.keyboard.press("Escape")
@@ -229,7 +230,7 @@ with sync_playwright() as p:
  page.reload()
  page.evaluate("window.yes=true")
  click("Update sekarang")
- page.wait_for_function("calls.some(([c,x])=>c==='official_package'&&x.expected?.version==='0.3.4')")
+ page.wait_for_function("calls.some(([c,x])=>c==='official_package'&&x.expected?.version==='0.4.2')")
  page.evaluate("localStorage.forgeSource=JSON.stringify({auto:false})")
  page.reload()
  page.wait_for_function("calls.some(([c])=>c==='forge_ready')")

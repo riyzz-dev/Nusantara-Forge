@@ -1,9 +1,21 @@
-# Nusantara Forge · 0.3.2 Alpha
+# Nusantara Forge · 0.4.0 Alpha
 Riyzz · Windows 10/11 x64 · Rust, Tauri 2, React dan TypeScript
 
 Toolkit Windows untuk ADB, Fastboot, pengelolaan perangkat dan Android Desktop berbasis scrcpy. Flash Center masih eksperimental.
 
 [Build Windows](https://github.com/riyzz-dev/Nusantara-Forge/actions) · [Rilis](https://github.com/riyzz-dev/Nusantara-Forge/releases)
+
+## Update 0.4.0 Alpha
+
+Buka **Rescue Center** untuk diagnosis tanpa menulis partisi. Gunakan tombol **Pantau 30 dtk** untuk mengamati USB Windows dan waktu nyala Android yang mengizinkan ADB. Baca [checklist dan petunjuk pemulihan](UPDATE-0.4.0.md).
+
+- **Bootloop** menampilkan mode, data boot, platform dan slot yang dilaporkan. Dua penurunan uptime lebih dari satu detik pada serial yang sama menghasilkan peringatan dugaan bootloop. Restart manual juga bisa memicunya.
+- **Hardbrick** memeriksa daftar perangkat USB aktif lewat Windows Configuration Manager kira-kira setiap 500 ms saat pemantauan aktif. Mode yang dikenali adalah MediaTek BROM (0E8D:0003), Preloader (0E8D:2000) dan Qualcomm EDL (05C6:9008). Tanda ini berlaku pada tingkat antarmuka. Daftar masalah driver dapat mencakup perangkat lain. Tidak ada penulisan pada port ini.
+- **Firmware** membaca file lokal, membandingkan SHA-256 yang diberikan, mengecek struktur IMG dan menyaring metadata OTA. Hanya draf OTA yang sesuai yang dapat diteruskan ke pemeriksaan Flash Center. Pastikan sendiri asal hash, varian perangkat, region, build dan cadangan data sebelum melanjutkan.
+- **Driver** memakai Driver Manager. Pilih antarmuka yang tepat dan tinjau penerbit sebelum menyetujui pemasangan.
+- **Forge AI** menganalisis pola error di PC, dengan opsi membaca maksimum 120 baris log sistem dan crash. Draf ringkasan tidak menyertakan log mentah. Kiriman online memerlukan pratinjau dan konfirmasi.
+
+Sumber teknis untuk pemelihara meliputi [Windows Configuration Manager](https://learn.microsoft.com/en-us/windows/win32/api/cfgmgr32/nf-cfgmgr32-cm_get_device_id_listw), [MediaTek](https://mediatek.gitlab.io/aiot/rity/meta-rity/getting-started/flashing.html), [Preloader USB](https://rxtx.org/device/0e8d-2000-mt65xx-preloader), [referensi USB EDL](https://docs.radxa.com/en/dragon/q6a/getting-started/install-system/usb-system/set-edl-variable) dan [Android Fastbootd](https://source.android.com/docs/core/architecture/bootloader/fastbootd).
 
 ## Update 0.3.2
 
@@ -88,7 +100,7 @@ Gunakan folder release sebagai sumber lokal. Untuk rilis online, unggah forge.js
 ## Flash Center · eksperimental
 Fitur ini menulis langsung ke partisi perangkat. Belum ada uji penulisan fisik. Gunakan Periksa saja bila tidak yakin. Simpan cadangan data dan image pemulihan dari build persis yang terpasang. Salah image dapat menyebabkan HP tidak bisa boot. Jangan lepas kabel atau matikan PC saat menulis.
 
-- Untuk IMG diperlukan Fastboot dengan bootloader yang melaporkan unlocked=yes. Tidak ada pembukaan kunci, MediaTek scatter, BROM, SP Flash Tool, format, penghapusan data, perubahan slot, atau reboot otomatis.
+- Untuk IMG diperlukan Fastboot dengan bootloader yang melaporkan unlocked=yes. Tidak ada pembukaan kunci, penulisan scatter, penulisan BROM, SP Flash Tool, format, penghapusan data, perubahan slot, atau reboot otomatis.
 - Target tunggal boot, init_boot, vendor_boot atau recovery bila tersedia. Forge meminta has-slot, current-slot bila perlu dan partition-size dalam hex. Jika info tidak lengkap, operasi berhenti. Partisi A/B memakai slot aktif saja.
 - Pilih .img lokal mentah hingga 512 MiB. Periksa hanya membaca. Cocokkan serial, produk, partisi, sumber firmware dan SHA-256 secara mandiri. Header dan ukuran hanya menyaring kesalahan dasar. Recovery dan boot bisa berbagi header. Hash bukan bukti kompatibilitas.
 - Penulisan memerlukan centang, frasa yang sama dengan tampilan dan persetujuan dialog akhir. Aplikasi memeriksa ulang rencana serta hash sebelum menulis. Jika hasil tidak jelas, simpan log dan periksa kondisi perangkat sebelum tindakan lain.
@@ -128,3 +140,5 @@ Forge menampilkan SHA-256 hasil unduhan dan membandingkan dengan digest GitHub j
 ## Tes dari root source
 - rustc --edition 2021 --test src-tauri/src/checks.rs -o checks-test (jalankan hasil kompilasi).
 - Setelah npm run build, jalankan python tests/ui.py dengan Playwright Python dan Chromium terpasang. Variabel CHROME opsional untuk lokasi Chromium. Tes memakai IPC simulasi dan membatalkan konfirmasi akhir. Tidak menghubungi HP.
+
+Uji alur Rescue Center dengan Playwright Python dan Chromium lewat `python tests/rescue_ui.py` setelah `npm run build`. Pengujian memakai data simulasi dan tidak menghubungi HP. Pada Windows, `cargo test --locked --manifest-path src-tauri/Cargo.toml` juga menguji pembacaan inventaris USB.

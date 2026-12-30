@@ -28,24 +28,32 @@ type Info = {
 const parts = ["boot", "init_boot", "vendor_boot", "recovery"];
 const base = (p: string) => p.split(/[\\/]/).pop() || "";
 const mib = (n: number) => (n / 1048576).toFixed(2) + " MiB";
+export type OtaDraft = { path: string; device: string; digest: string };
+export type OpenFlash = (tab: 0 | 1, draft?: OtaDraft) => void;
 export function Flash({
+  draft,
+  initialTab = 0,
   codename,
   serial,
   sideload,
   t,
 }: {
+  initialTab?: number;
+  draft?: OtaDraft;
   codename: string;
   serial: string;
   sideload: string;
   t: T;
 }) {
-  const [tab, switchTo] = useState(0),
+  const [tab, switchTo] = useState(initialTab),
     [part, select] = useState("boot"),
-    [files, set] = useState<Record<string, string>>({}),
+    [files, set] = useState<Record<string, string>>(
+      draft ? { OTA: draft.path } : {},
+    ),
     [map, list] = useState<Record<string, string>>({}),
     [info, show] = useState<Info | null>(null);
-  const [device, code] = useState(""),
-    [digest, sum] = useState(""),
+  const [device, code] = useState(draft?.device || ""),
+    [digest, sum] = useState(draft?.digest || ""),
     [busy, lock] = useState(false),
     [log, report] = useState(""),
     [error, fail] = useState(false),

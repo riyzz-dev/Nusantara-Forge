@@ -1,3 +1,4 @@
+import { Rescue } from "./Rescue";
 import { Ask, useAI } from "./ForgeAI";
 import { BrainCircuit } from "lucide-react";
 import { BrandMark } from "./Tools";
@@ -13,7 +14,7 @@ import { History as HistoryIcon } from "lucide-react";
 import { version } from "../package.json";
 import { useUpdates } from "./Updates";
 import { CloudDownload } from "lucide-react";
-import { Flash } from "./Flash";
+import { Flash, type OtaDraft } from "./Flash";
 import { HardDrive } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -21,6 +22,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open, save, confirm } from "@tauri-apps/plugin-dialog";
 import {
+  LifeBuoy,
   LayoutDashboard,
   Monitor,
   Folder,
@@ -59,6 +61,7 @@ const icons = [
   Usb,
   HistoryIcon,
   BrainCircuit,
+  LifeBuoy,
 ];
 const native = isTauri();
 const query = (name: string, serial: string, args: string[], output?: string) =>
@@ -103,7 +106,13 @@ function App() {
     "Driver Manager",
     t("Riwayat", "History"),
     "Forge AI",
+    "Rescue Center",
   ];
+  const [flashTarget, startFlash] = useState<{
+    tab: number;
+    serial: string;
+    draft?: OtaDraft;
+  }>();
   const [page, go] = useState(0),
     [small, collapse] = useState(false),
     [intro, show] = useState(!localStorage.seen),
@@ -501,6 +510,9 @@ function App() {
         .sort(),
     );
   }
+  useEffect(() => {
+    if (page !== 8 || flashTarget?.serial !== selected) startFlash(undefined);
+  }, [page, selected, flashTarget]);
   const updates = useUpdates(t, () => go(9));
   const ai = useAI({
     t,
@@ -537,7 +549,7 @@ function App() {
           <b>N</b>
           <strong>Nusantara Forge</strong>
         </div>
-        {[0, 1, 12, 2, 3, 4, 5, 8, 10, 6, 11, 9, 7].map((i) => {
+        {[0, 1, 12, 13, 2, 3, 4, 5, 8, 10, 6, 11, 9, 7].map((i) => {
           const v = titles[i];
           const Icon = icons[i];
           return (
@@ -1348,6 +1360,22 @@ function App() {
               </button>
             </>
           )}
+          {page === 13 && (
+            <Rescue
+              t={t}
+              device={device}
+              count={all.length}
+              paths={paths}
+              scan={scan}
+              go={go}
+              flash={(i, draft) => {
+                startFlash({ tab: i, serial: selected, draft });
+                go(8);
+              }}
+              ai={ai.rescue}
+              aiBusy={ai.occupied}
+            />
+          )}
           {page === 9 && updates.content}
           {page === 10 && (
             <Drivers
@@ -1358,6 +1386,12 @@ function App() {
           {page === 11 && <History t={t} />}
           {page === 8 && (
             <Flash
+              initialTab={
+                flashTarget?.serial === selected ? flashTarget.tab : 0
+              }
+              draft={
+                flashTarget?.serial === selected ? flashTarget.draft : undefined
+              }
               codename={info["ro.product.device"] || ""}
               key={selected + device?.state}
               serial={fb ? sn : ""}
@@ -1367,6 +1401,13 @@ function App() {
           )}
           {page === 7 && (
             <section>
+              <h3>Rescue Center</h3>
+              <p>
+                {t(
+                  "Untuk bootloop atau HP mati, buka Rescue Center. Pantau 30 detik saat menyambungkan kabel data, cek tab Hardbrick dan catat hasilnya. Periksa firmware resmi sebelum membuka Flash Center.",
+                  "For boot loops or an unresponsive phone, open Rescue Center. Monitor for 30 seconds while connecting a data cable. Review Hardbrick and check official firmware before opening Flash Center.",
+                )}
+              </p>
               <h3>Forge AI</h3>
               <p>
                 {t(
