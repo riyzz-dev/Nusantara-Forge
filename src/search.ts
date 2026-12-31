@@ -3,6 +3,12 @@ const phrases: Record<number, string[]> = {
   0: ["beranda", "home", "dashboard", "ringkasan", "overview", "mulai"],
   1: [
     "android desktop",
+    "buka desktop",
+    "taskbar",
+    "dock",
+    "launcher",
+    "android dex",
+    "wallpaper",
     "jendela mini",
     "aplikasi mengambang",
     "jendela windows",

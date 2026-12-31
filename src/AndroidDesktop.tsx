@@ -36,6 +36,7 @@ import {
   type Target,
 } from "./desktopOptions";
 import "./desktop.css";
+import { DesktopHome } from "./DesktopHome";
 
 type Props = {
   t: T;
@@ -47,7 +48,7 @@ type Props = {
   shot: () => void;
   msg: (s: string) => void;
 };
-type Session = {
+export type Session = {
   id: string;
   serial: string;
   label: string;
@@ -56,7 +57,7 @@ type Session = {
 };
 const exec = (name: string, serial: string, args: string[]) =>
   invoke<string>("execute", { name, serial, args });
-function getPins(): string[] {
+export function getPins(): string[] {
   try {
     const data = JSON.parse(localStorage.getItem("deskPins") || "[]");
     return Array.isArray(data)
@@ -67,6 +68,28 @@ function getPins(): string[] {
   } catch {
     return [];
   }
+}
+async function loadLaunchers(serial: string) {
+  const raw = await exec("adb", serial, [
+    "shell",
+    "cmd",
+    "package",
+    "query-activities",
+    "--brief",
+    "--components",
+    "-a",
+    "android.intent.action.MAIN",
+    "-c",
+    "android.intent.category.LAUNCHER",
+  ]).catch(() => "");
+  let list = packages(raw, true);
+  const fallback = !list.length;
+  if (!list.length)
+    list = packages(
+      await exec("adb", serial, ["shell", "pm", "list", "packages"]),
+      false,
+    );
+  return { list, fallback };
 }
 function AppWindows({
   serial,
@@ -98,25 +121,8 @@ function AppWindows({
     filter(false);
     set([]);
     try {
-      const raw = await exec("adb", serial, [
-        "shell",
-        "cmd",
-        "package",
-        "query-activities",
-        "--brief",
-        "--components",
-        "-a",
-        "android.intent.action.MAIN",
-        "-c",
-        "android.intent.category.LAUNCHER",
-      ]).catch(() => "");
-      let list = packages(raw, true);
-      all(!list.length);
-      if (!list.length)
-        list = packages(
-          await exec("adb", serial, ["shell", "pm", "list", "packages"]),
-          false,
-        );
+      const { list, fallback } = await loadLaunchers(serial);
+      all(fallback);
       if (!list.length)
         fail(t("Tidak ada paket yang terbaca.", "No packages reported."));
       set(list);
@@ -311,6 +317,10 @@ export function useDesktop({
   shot,
   tool,
 }: Props) {
+  const [home, showHome] = useState(false);
+  useEffect(() => {
+    if (!active) showHome(false);
+  }, [active]);
   const [o, set] = useState(readSettings),
     [caps, detect] = useState(() => capabilities("")),
     [probing, check] = useState(false),
@@ -615,6 +625,52 @@ export function useDesktop({
   const [w, h] = preview.split("x").map(Number);
   const ui = (
     <div className="desk">
+      <button
+        className="deskOpen"
+        aria-label={t("Buka desktop", "Open desktop")}
+        disabled={unavailable || probing}
+        onClick={() => {
+          fail(undefined);
+          showHome(true);
+        }}
+      >
+        <PanelsTopLeft />
+        <span>
+          <strong>{t("Buka desktop", "Open desktop")}</strong>
+          <small>
+            {!serial
+              ? t(
+                  "Hubungkan HP melalui ADB dulu.",
+                  "Connect a phone via ADB first.",
+                )
+              : !tool
+                ? t("Siapkan scrcpy dulu.", "Set up scrcpy first.")
+                : t(
+                    "Aplikasi HP, pintasan dan taskbar",
+                    "Phone apps, shortcuts and taskbar",
+                  )}
+          </small>
+        </span>
+        <ArrowUpRight />
+      </button>
+      {active && home && !unavailable && (
+        <DesktopHome
+          key={serial}
+          t={t}
+          serial={serial}
+          model={displayName}
+          caps={caps}
+          options={o}
+          change={change}
+          load={loadLaunchers}
+          readPins={getPins}
+          running={running.filter((s) => s.serial === serial)}
+          launch={launch}
+          error={failure?.serial === serial ? failure.error : ""}
+          dismiss={() => fail(undefined)}
+          exit={() => showHome(false)}
+        />
+      )}
       <section className="deskLaunch">
         <div className="deskDevice">
           <span className={"deskDot " + (!unavailable ? "ok" : "")} />
@@ -804,7 +860,7 @@ export function useDesktop({
         </p>
       )}
       <AppWindows
-        key={serial}
+        key={serial + String(home)}
         controls={floatPanel}
         serial={serial}
         t={t}

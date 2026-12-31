@@ -5,7 +5,7 @@ use windows_sys::Win32::{
     Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST},
     UI::WindowsAndMessaging::{
         EnumWindows, GetClientRect, GetWindowRect, GetWindowThreadProcessId, IsIconic,
-        GetWindowLongW, IsWindowVisible, IsZoomed, SetWindowPos, ShowWindowAsync,
+        SetForegroundWindow, GetWindowLongW, IsWindowVisible, IsZoomed, SetWindowPos, ShowWindowAsync,
         GWL_EXSTYLE, HWND_NOTOPMOST, HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE,
         SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_RESTORE, SW_MINIMIZE, WS_EX_TOPMOST,
     },
@@ -15,6 +15,7 @@ struct Session {
     pid: u32,
     serial: String,
     label: String,
+    parked: bool,
 }
 static SESSIONS: Mutex<Vec<Session>> = Mutex::new(Vec::new());
 
@@ -35,6 +36,7 @@ pub fn register(pid: u32, serial: &str, args: &[String]) -> Option<Registration>
         pid,
         serial: serial.to_owned(),
         label: label.to_owned(),
+        parked: false,
     });
     Some(Registration(pid))
 }
@@ -64,6 +66,7 @@ fn bounds(work: RECT, frame: (i32, i32), video: (i32, i32), action: &str)
     let (fw, fh) = frame;
     let (width, height) = match action {
         "mini" => (0.40, 0.55),
+        "tile" => (1.0, 1.0),
         "left" | "right" => (0.48, 0.86),
         "center" => (0.72, 0.75),
         _ => return None,
@@ -85,9 +88,50 @@ fn bounds(work: RECT, frame: (i32, i32), video: (i32, i32), action: &str)
 
 #[tauri::command]
 pub fn desktop_window(serial: String, label: String, action: String) -> Result<(), String> {
-    let sessions = SESSIONS.lock().map_err(|_| "Session unavailable")?;
-    let pid = sessions.iter().find(|s| s.serial == serial && s.label == label)
-        .ok_or("Session ended")?.pid;
+    place(serial, label, &action, None)
+}
+
+// Split the Forge client area, leaving the taskbar and the desktop toolbar clear.
+// All coordinates are physical pixels, including on secondary monitors.
+fn cell(area: RECT, scale: f64, index: u32, count: u32) -> Result<RECT, String> {
+    if index >= count || count > 12 || !(0.5..=8.0).contains(&scale) {
+        return Err("Invalid layout".into());
+    }
+    let cols = count.min(4) as i32;
+    let rows = count.div_ceil(4) as i32;
+    let gap = (6.0 * scale).ceil() as i32;
+    let top = area.top + (56.0 * scale).ceil() as i32;
+    let w = (area.right - area.left) / cols;
+    let h = (area.bottom - top - (76.0 * scale).ceil() as i32) / rows;
+    if w < 140 || h < 160 { return Err("Enlarge desktop".into()); }
+    let x = area.left + (index as i32 % cols) * w;
+    let y = top + (index as i32 / cols) * h;
+    Ok(RECT {left: x + gap, top: y + gap, right: x + w - gap, bottom: y + h - gap})
+}
+
+#[tauri::command]
+pub fn desktop_tile(window: tauri::WebviewWindow, serial: String, label: String,
+    index: u32, count: u32, size: u32) -> Result<(), String> {
+    let pos = window.inner_position().map_err(|e| e.to_string())?;
+    let dim = window.inner_size().map_err(|e| e.to_string())?;
+    let scale = window.scale_factor().map_err(|e| e.to_string())?;
+    if !matches!(size, 55 | 70 | 85 | 100) || window.is_minimized().unwrap_or(true) {
+        return Err("Invalid desktop".into());
+    }
+    let area = RECT {left: pos.x, top: pos.y, right: pos.x + dim.width as i32,
+        bottom: pos.y + dim.height as i32};
+    let mut slot = cell(area, scale, index, count)?;
+    let margin = ((slot.bottom - slot.top) * (100 - size as i32)) / 200;
+    slot.top += margin;
+    slot.bottom -= margin;
+    place(serial, label, "tile", Some(slot))
+}
+
+fn place(serial: String, label: String, action: &str, slot: Option<RECT>) -> Result<(), String> {
+    let mut sessions = SESSIONS.lock().map_err(|_| "Session unavailable")?;
+    let session = sessions.iter_mut().find(|s| s.serial == serial && s.label == label)
+        .ok_or("Session ended")?;
+    let pid = session.pid;
     let mut search = Search { pid, hwnd: std::ptr::null_mut() };
     // Use the child process ID, never a window handle or PID supplied by the WebView.
     unsafe {
@@ -98,8 +142,25 @@ pub fn desktop_window(serial: String, label: String, action: String) -> Result<(
             return Err("Window not ready".into());
         }
         let flags = SWP_ASYNCWINDOWPOS | SWP_NOACTIVATE;
-        match action.as_str() {
+        match action {
+            "focus" => {
+                session.parked = false;
+                if IsIconic(hwnd) != 0 { ShowWindowAsync(hwnd, SW_RESTORE); }
+                SetForegroundWindow(hwnd);
+            }
+            "park" => {
+                if !session.parked && IsIconic(hwnd) == 0 {
+                    session.parked = ShowWindowAsync(hwnd, SW_MINIMIZE) != 0;
+                }
+            }
+            "reveal" => {
+                if session.parked {
+                    session.parked = false;
+                    ShowWindowAsync(hwnd, SW_RESTORE);
+                }
+            }
             "minimize" | "restore" => {
+                session.parked = false;
                 let cmd = if action == "restore" { SW_RESTORE } else { SW_MINIMIZE };
                 if ShowWindowAsync(hwnd, cmd) == 0 {
                     return Err("Window state unavailable".into());
@@ -125,7 +186,7 @@ pub fn desktop_window(serial: String, label: String, action: String) -> Result<(
                     return Err("Window dimensions unavailable".into());
                 }
                 let frame = (outer.right - outer.left - client.right, outer.bottom - outer.top - client.bottom);
-                let (x, y, w, h) = bounds(monitor.rcWork, frame, (client.right,client.bottom), &action)
+                let (x, y, w, h) = bounds(slot.unwrap_or(monitor.rcWork), frame, (client.right,client.bottom), action)
                     .ok_or("Invalid window size")?;
                 if SetWindowPos(hwnd, std::ptr::null_mut(), x, y, w, h, flags | SWP_NOZORDER) == 0 {
                     return Err("Could not place window".into());
@@ -152,6 +213,22 @@ mod tests {
                     if action=="right" {assert!(l>=x+w/2);}
                 }
             }
+        }
+    }
+    #[test]
+    fn tiles_leave_room_for_the_dock() {
+        for scale in [1.0, 1.25, 2.0] {
+            let pane = RECT {left:-1600, top:0, right:0, bottom:1080};
+            let mut last = pane.left;
+            for index in 0..3 {
+                let slot = cell(pane, scale, index, 3).unwrap();
+                let (x,y,w,h) = bounds(slot, (16,39), (720,1280), "tile").unwrap();
+                assert!(x >= last && x+w <= pane.right && y >= 56 && y+h <= pane.bottom-76);
+                last = x+w;
+            }
+            assert!(cell(pane,scale,0,0).is_err());
+            assert!(cell(pane,scale,3,3).is_err());
+            assert!(cell(pane,scale,0,13).is_err());
         }
     }
     #[test]

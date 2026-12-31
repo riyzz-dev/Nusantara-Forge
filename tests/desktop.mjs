@@ -8,6 +8,7 @@ import {
   virtualSize,
   floatingSize,
   appName,
+  appLabels,
 } from "../src/desktopOptions.ts";
 
 const old = capabilities("scrcpy 2.4 --fullscreen --no-audio --video-bit-rate");
@@ -180,3 +181,17 @@ assert.ok(
 console.log(
   "PASS compact sizing, independent DPI, app windows and native desktop capability",
 );
+
+const labels = appLabels(
+  "List of apps:\r\n * Setelan                  com.android.settings\r\n - A long app name that exceeds thirty characters\n                                 org.example.app\n - Unexpected org.not.installed",
+  ["com.android.settings", "org.example.app"],
+);
+assert.equal(labels.size, 2);
+assert.equal(
+  labels.get("org.example.app"),
+  "A long app name that exceeds thirty characters",
+);
+assert.equal(labels.get("com.android.settings"), "Setelan");
+assert.ok(capabilities("--list-apps --fullscreen --no-audio").listApps);
+assert.equal(old.listApps, false);
+console.log("PASS launcher labels and installed package filtering");

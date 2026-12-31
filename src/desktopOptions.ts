@@ -35,6 +35,7 @@ export type Options = typeof defaults;
 export type Caps = {
   version: string;
   known: boolean;
+  listApps: boolean;
   virtual: boolean;
   desktop: boolean;
   bare: boolean;
@@ -53,6 +54,7 @@ export function capabilities(help: string): Caps {
   return {
     version: help.match(/\bscrcpy\s+v?(\d+(?:\.\d+){1,3})/i)?.[1] || "",
     known,
+    listApps: supports("list-apps"),
     bare: supports("no-vd-system-decorations"),
     desktop: supports("vd-desktop-mode"),
     virtual: !known || supports("new-display"),
@@ -198,4 +200,24 @@ export function appName(pkg: string) {
     default:
       return "";
   }
+}
+
+// scrcpy prints long labels on their own line. Never derive a launch target
+// from the label list; intersect with the device's launcher package IDs.
+export function appLabels(raw: string, launchers: string[]) {
+  const allowed = new Set(launchers),
+    names = new Map<string, string>();
+  for (const row of raw
+    .replace(/\r/g, "")
+    .replace(/\n {8,}/g, " ")
+    .split("\n")) {
+    const m = row.match(/^\s*[-*]\s+(.+?)\s+([\w.]+)\s*$/);
+    if (!m || !allowed.has(m[2])) continue;
+    const title = m[1]
+      .replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, "")
+      .trim()
+      .slice(0, 80);
+    if (title) names.set(m[2], title);
+  }
+  return names;
 }
