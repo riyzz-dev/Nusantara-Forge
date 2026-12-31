@@ -85,6 +85,16 @@ with sync_playwright() as p:
     click("Jendela terbuka")
     assert desk.locator('.fhTask').count()==2
     page.keyboard.press("Escape")
+    for i in range(4):
+        click("Semua aplikasi")
+        box.fill("TikTok")
+        page.keyboard.press("Escape")
+        desk.locator(".fhDrawer").wait_for(state="detached")
+        assert desk.is_visible()
+        click("Kontrol cepat")
+        page.keyboard.press("Escape")
+        desk.locator(".fhQuick").wait_for(state="detached")
+        assert desk.is_visible()
     click("Kembali ke Forge")
     assert not desk.count()
     assert page.locator('select[aria-label="Teks & ikon"]').input_value()=="200"

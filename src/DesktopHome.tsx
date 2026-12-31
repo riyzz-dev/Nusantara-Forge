@@ -422,11 +422,20 @@ export function DesktopHome({
       data-sky={theme}
       ref={ref}
       aria-label="Android Desktop"
+      onClose={exit}
       onCancel={(e) => {
         e.preventDefault();
         close();
       }}
       onKeyDown={(e) => {
+        // Close only the front panel even when WebView2 sends a non-cancelable
+        // dialog cancel event after several consecutive Escape presses.
+        if (e.key === "Escape" && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!e.repeat) close();
+          return;
+        }
         if (
           (e.ctrlKey && e.key.toLowerCase() === "k") ||
           (!panel && e.key === "/")
