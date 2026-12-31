@@ -6,6 +6,8 @@ import {
   packages,
   readSettings,
   virtualSize,
+  floatingSize,
+  appName,
 } from "../src/desktopOptions.ts";
 
 const old = capabilities("scrcpy 2.4 --fullscreen --no-audio --video-bit-rate");
@@ -29,6 +31,7 @@ assert.equal(
 );
 const profile = {
   ...defaults,
+  appLayout: "inherit",
   fit: "full",
   resolution: "1280x720",
   top: true,
@@ -96,4 +99,84 @@ assert.deepEqual(readSettings(), {
 });
 console.log(
   "PASS native fitting, virtual sizes, scrcpy feature gates, app validation, view-only, audio and settings",
+);
+
+const desktop = capabilities(
+  "scrcpy 4.1 --vd-desktop-mode --no-vd-system-decorations --fullscreen --no-audio --new-display --start-app --flex-display",
+);
+for (const area of [
+  { width: 800, height: 500 },
+  { width: 1366, height: 728 },
+  { width: 1920, height: 1040 },
+]) {
+  for (const appLayout of ["portrait", "landscape"]) {
+    const settings = {
+      ...defaults,
+      fit: "full",
+      appLayout,
+      androidDesktop: true,
+    };
+    let previous = 0;
+    for (const appSize of ["55", "70", "85"]) {
+      const opts = { ...settings, appSize };
+      const size = floatingSize(opts, area);
+      assert.ok(
+        size.width <= area.width - 48 &&
+          size.height <= area.height - 84 &&
+          size.height > previous,
+      );
+      previous = size.height;
+      const args = command(opts, desktop, app, false, area);
+      assert.ok(args.includes("--window-height=" + size.height));
+      assert.ok(
+        args.includes("--always-on-top") &&
+          args.includes("--no-vd-system-decorations"),
+      );
+      assert.ok(
+        args.includes(
+          "--new-display=" +
+            (appLayout === "portrait" ? "720x1280" : "1280x720") +
+            "/240",
+        ),
+      );
+      assert.ok(
+        !args.some((v) =>
+          /^--(flex-display|fullscreen|vd-desktop-mode|window-width)/.test(v),
+        ),
+      );
+      const small = command(
+        { ...opts, appPin: false, appDpi: "200" },
+        fixed,
+        app,
+        false,
+        area,
+      );
+      assert.ok(small.includes("--window-height=" + size.height));
+      assert.ok(
+        !small.includes("--always-on-top") &&
+          !small.includes("--no-vd-system-decorations"),
+      );
+      assert.ok(small.some((v) => v.endsWith("/200")));
+    }
+  }
+}
+assert.equal(appName("com.zhiliaoapp.musically"), "TikTok");
+assert.ok(
+  command(
+    { ...defaults, androidDesktop: true },
+    desktop,
+    { virtual: true },
+    false,
+  ).includes("--vd-desktop-mode"),
+);
+assert.ok(
+  !command(
+    { ...defaults, androidDesktop: true },
+    modern,
+    { virtual: true },
+    false,
+  ).includes("--vd-desktop-mode"),
+);
+console.log(
+  "PASS compact sizing, independent DPI, app windows and native desktop capability",
 );

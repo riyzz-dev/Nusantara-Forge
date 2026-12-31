@@ -14,6 +14,11 @@ export const bitrates = ["", "1", "2", "4", "6", "8", "12", "16", "24"];
 export const densities = ["", "160", "200", "240", "280", "320", "400"];
 export const defaults = {
   fit: "fit",
+  appLayout: "portrait",
+  appSize: "70",
+  appDpi: "240",
+  appPin: true,
+  androidDesktop: false,
   resolution: "",
   fps: "30",
   bitrate: "",
@@ -31,6 +36,8 @@ export type Caps = {
   version: string;
   known: boolean;
   virtual: boolean;
+  desktop: boolean;
+  bare: boolean;
   apps: boolean;
   flex: boolean;
   bitrate: boolean;
@@ -46,6 +53,8 @@ export function capabilities(help: string): Caps {
   return {
     version: help.match(/\bscrcpy\s+v?(\d+(?:\.\d+){1,3})/i)?.[1] || "",
     known,
+    bare: supports("no-vd-system-decorations"),
+    desktop: supports("vd-desktop-mode"),
     virtual: !known || supports("new-display"),
     apps: !known || supports("start-app"),
     flex: supports("flex-display"),
@@ -62,6 +71,9 @@ export function readSettings(): Options {
     };
     for (const [key, allowed] of Object.entries({
       fit: ["fit", "full"],
+      appLayout: ["portrait", "landscape", "inherit"],
+      appSize: ["55", "70", "85"],
+      appDpi: ["200", "240", "280", "320"],
       resolution: sizes,
       fps: rates,
       bitrate: bitrates,
@@ -70,7 +82,16 @@ export function readSettings(): Options {
     })) {
       if (allowed.includes(data[key])) Object.assign(out, { [key]: data[key] });
     }
-    for (const key of ["sound", "top", "pad", "flex", "viewOnly", "awake"]) {
+    for (const key of [
+      "sound",
+      "top",
+      "pad",
+      "flex",
+      "viewOnly",
+      "awake",
+      "appPin",
+      "androidDesktop",
+    ]) {
       if (typeof data[key] === "boolean")
         Object.assign(out, { [key]: data[key] });
     }
@@ -85,26 +106,61 @@ export function virtualSize(o: Options) {
   if (o.ratio === "classic") return w + "x" + (w * 3) / 4;
   return w + "x" + h;
 }
-export function command(o: Options, c: Caps, target: Target, mute: boolean) {
+// A floating app has its own Android canvas. Windows scaling must never shrink
+// the Android layout itself: that would enlarge text each time the frame shrinks.
+export type WorkArea = { width: number; height: number };
+export function floatingSize(o: Options, area: WorkArea) {
+  const wide = o.appLayout === "landscape";
+  const [vw, vh] = wide ? [1280, 720] : [720, 1280];
+  const width = Math.max(1, area.width - 48);
+  const height = Math.max(1, area.height - 84);
+  const factor = Number(o.appSize) / 100;
+  const scale = Math.min(width / vw, height / vh, 1) * factor;
+  const h = Math.max(1, Math.floor(vh * scale));
+  return {
+    display: vw + "x" + vh + "/" + o.appDpi,
+    height: h,
+    width: Math.floor((h * vw) / vh),
+  };
+}
+export function command(
+  o: Options,
+  c: Caps,
+  target: Target,
+  mute: boolean,
+  area: WorkArea = { width: 1280, height: 720 },
+) {
   const { virtual, pkg } = target;
   const args: string[] = [];
   if (pkg && (!packageId.test(pkg) || !virtual || !c.apps || o.viewOnly))
     throw Error("Invalid application");
   if (virtual && !c.virtual) throw Error("scrcpy --new-display");
   const full = o.fit === "full" && !pkg;
-  const flex = virtual && c.flex && o.flex && !o.viewOnly && !target.record;
+  const floating = !!pkg && o.appLayout !== "inherit";
+  const flex =
+    !floating && virtual && c.flex && o.flex && !o.viewOnly && !target.record;
   args.push(
     "--window-title=Forge · " +
       (pkg ||
         (target.record ? "Record" : virtual ? "Android Desktop" : "Mirror")),
   );
   if (full) args.push("--fullscreen");
-  else if (o.top) args.push("--always-on-top");
+  else if (floating ? o.appPin : o.top) args.push("--always-on-top");
   if (virtual) {
-    args.push(
-      "--new-display=" + virtualSize(o) + (o.density ? "/" + o.density : ""),
-    );
-    if (flex) args.push("--flex-display");
+    if (floating) {
+      const size = floatingSize(o, area);
+      if (c.bare) args.push("--no-vd-system-decorations");
+      // Setting just one dimension lets scrcpy preserve the video aspect ratio.
+      args.push(
+        "--new-display=" + size.display,
+        "--window-height=" + size.height,
+      );
+    } else {
+      const dpi = o.density || (o.ratio === "portrait" ? "240" : "160");
+      args.push("--new-display=" + virtualSize(o) + "/" + dpi);
+      if (flex) args.push("--flex-display");
+      if (!pkg && c.desktop && o.androidDesktop) args.push("--vd-desktop-mode");
+    }
     if (pkg) args.push("--start-app=" + pkg);
   } else if (o.resolution)
     args.push("--max-size=" + o.resolution.split("x")[0]);
@@ -128,4 +184,18 @@ export function packages(raw: string, launcher: boolean) {
         : line.replace(/^package:/, "").trim(),
     );
   return [...new Set(ids.filter((p) => packageId.test(p)))].sort();
+}
+
+export function appName(pkg: string) {
+  switch (pkg) {
+    case "com.zhiliaoapp.musically":
+    case "com.ss.android.ugc.trill":
+      return "TikTok";
+    case "com.zhiliaoapp.musically.go":
+      return "TikTok Lite";
+    case "com.android.settings":
+      return "Settings";
+    default:
+      return "";
+  }
 }

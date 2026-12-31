@@ -1,9 +1,15 @@
-# Nusantara Forge · 0.5.1 Alpha
+# Nusantara Forge · 0.5.2 Alpha
 Riyzz · Windows 10/11 x64 · Rust, Tauri 2, React dan TypeScript
 
 Toolkit Windows untuk ADB, Fastboot, pengelolaan perangkat dan Android Desktop berbasis scrcpy. Flash Center masih eksperimental.
 
 [Build Windows](https://github.com/riyzz-dev/Nusantara-Forge/actions) · [Rilis](https://github.com/riyzz-dev/Nusantara-Forge/releases)
+
+## Update 0.5.2 Alpha
+
+Buka **Android Desktop → Jendela mengambang** untuk menjalankan aplikasi dalam jendela kecil. Coba **Tegak**, **Ringkas** dan **Kecil · 200** untuk aplikasi vertikal yang ikonnya terlihat besar. Di **Sesi scrcpy**, pilih **Mini**, **Kiri**, **Tengah** atau **Kanan** untuk mengatur jendela yang sedang berjalan. Perubahan DPI baru berlaku saat aplikasi dibuka kembali.
+
+Lihat [checklist 0.5.2 dan petunjuk](UPDATE-0.5.2.md). Untuk memakai pengaturan virtual versi 0.5.1, pilih **Ikuti Desktop** di bagian Jendela aplikasi. Dukungan layar virtual bergantung pada scrcpy dan ROM.
 
 ## Update 0.5.1 Alpha
 
@@ -35,7 +41,7 @@ Sumber teknis untuk pemelihara meliputi [Windows Configuration Manager](https://
 
 Sumber pembaruan GitHub yang dituju adalah `riyzz-dev/Nusantara-Forge`. Forge memeriksa nomor versi rilis publik saat dibuka. Pilih **Pembaruan → GitHub Releases** untuk membuka unduhan resmi. Pengaturan lama yang tersimpan tetap dipakai. Untuk kembali ke sumber bawaan, gunakan Reset. Untuk berhenti memeriksa saat startup, hapus centang cek otomatis lalu klik Simpan & cek.
 
-## Panduan 0.5.1 Alpha
+## Panduan 0.5.2 Alpha
 
 Kode Forge gratis dengan lisensi MIT. Versi ini untuk pengujian. Mulai dari Ringkasan dan Mirror. Uji koneksi sebelum mencoba operasi yang mengubah HP.
 
@@ -81,7 +87,7 @@ Untuk setiap rilis baru, naikkan versi di konfigurasi Tauri, Cargo, package.json
 
     node scripts/release.mjs sign "$HOME/forge-private.pem" "src-tauri/target/release/nusantara-forge.exe" release
 
-Gunakan folder release sebagai sumber lokal. Untuk rilis online, unggah forge.json dan forge-update.exe sebagai aset GitHub Releases. Distribusikan isi public.txt lewat saluran tepercaya. Jangan menandatangani installer, ZIP, atau versi lama yang diberi nomor baru. Versi aplikasi harus sama dengan versi manifest dan menyertakan sinyal forge_ready. Script memakai versi src-tauri/tauri.conf.json. Push biasa ke main hanya membuat build. Commit dengan awalan `Prepare v0.5.1 Alpha` membuat draf. Pilih Alpha, Beta atau Stable saat membuat draf manual. Publikasi memerlukan tinjauan manual. Jika ingin membuat draf lewat GitHub Actions, pemilik repo bisa menyimpan isi PEM di Actions secret FORGE_SIGNING_KEY. Jangan masukkan ke source atau chat. Jalankan Windows x64 dari main secara manual dengan opsi draf. Tinjau hasil sebelum publikasi. Alternatifnya, simpan kunci offline dan tanda tangani secara lokal.
+Gunakan folder release sebagai sumber lokal. Untuk rilis online, unggah forge.json dan forge-update.exe sebagai aset GitHub Releases. Distribusikan isi public.txt lewat saluran tepercaya. Jangan menandatangani installer, ZIP, atau versi lama yang diberi nomor baru. Versi aplikasi harus sama dengan versi manifest dan menyertakan sinyal forge_ready. Script memakai versi src-tauri/tauri.conf.json. Push biasa ke main hanya membuat build. Commit dengan awalan `Prepare v0.5.2 Alpha` membuat draf. Pilih Alpha, Beta atau Stable saat membuat draf manual. Publikasi memerlukan tinjauan manual. Jika ingin membuat draf lewat GitHub Actions, pemilik repo bisa menyimpan isi PEM di Actions secret FORGE_SIGNING_KEY. Jangan masukkan ke source atau chat. Jalankan Windows x64 dari main secara manual dengan opsi draf. Tinjau hasil sebelum publikasi. Alternatifnya, simpan kunci offline dan tanda tangani secara lokal.
 
 ## Flash Center · eksperimental
 Fitur ini menulis langsung ke partisi perangkat. Belum ada uji penulisan fisik. Gunakan Periksa saja bila tidak yakin. Simpan cadangan data dan image pemulihan dari build persis yang terpasang. Salah image dapat menyebabkan HP tidak bisa boot. Jangan lepas kabel atau matikan PC saat menulis.

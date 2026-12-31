@@ -6,6 +6,7 @@ import {
   Camera,
   Monitor,
   PanelsTopLeft,
+  AppWindow,
   RefreshCw,
   RotateCcw,
   Search,
@@ -19,6 +20,8 @@ import { Ask } from "./ForgeAI";
 import { type T } from "./Tools";
 import {
   defaults,
+  appName,
+  floatingSize,
   capabilities,
   command,
   readSettings,
@@ -71,12 +74,14 @@ function AppWindows({
   disabled,
   busy,
   launch,
+  controls,
 }: {
   serial: string;
   t: T;
   disabled: boolean;
   busy: (name: string) => boolean;
   launch: (p: string) => void;
+  controls: React.ReactNode;
 }) {
   const [items, set] = useState<string[]>([]),
     [q, type] = useState(""),
@@ -141,11 +146,11 @@ function AppWindows({
     .filter(
       (x) =>
         (!only || pins.includes(x)) &&
-        x.toLowerCase().includes(q.trim().toLowerCase()),
+        (appName(x) + " " + x).toLowerCase().includes(q.trim().toLowerCase()),
     )
     .sort((a, b) => Number(pins.includes(b)) - Number(pins.includes(a)));
   return (
-    <section className="deskApps">
+    <section className="deskApps" id="floating-apps">
       <div className="row wrap">
         <PanelsTopLeft />
         <h3 className="fill">{t("Jendela aplikasi", "App windows")}</h3>
@@ -154,10 +159,11 @@ function AppWindows({
           {loading ? "…" : t("Muat aplikasi", "Load apps")}
         </button>
       </div>
+      {controls}
       <p>
         {t(
-          "Pilih paket untuk membuka jendela terpisah. Aplikasi tetap berjendela saat Desktop memakai layar penuh.",
-          "Select a package to launch a separate window, even when the desktop is fullscreen.",
+          "Muat aplikasi, lalu klik satu paket. Tarik bilah atas untuk memindahkan jendela Windows. Buka ulang aplikasinya setelah mengubah ukuran isi.",
+          "Load apps and choose a package. Drag the title bar to move the Windows window. Reopen the app to apply a new content scale.",
         )}
       </p>
       {error && (
@@ -180,7 +186,10 @@ function AppWindows({
               <Search />
               <input
                 aria-label="Filter apps"
-                placeholder={t("Cari paket…", "Search packages…")}
+                placeholder={t(
+                  "Cari TikTok atau nama paket…",
+                  "Find TikTok or a package…",
+                )}
                 value={q}
                 onChange={(e) => type(e.target.value)}
               />
@@ -215,7 +224,14 @@ function AppWindows({
                   disabled={disabled || busy(pkg)}
                   onClick={() => launch(pkg)}
                 >
-                  {pkg}
+                  {appName(pkg) ? (
+                    <span>
+                      <strong>{appName(pkg)}</strong>
+                      <small>{pkg}</small>
+                    </span>
+                  ) : (
+                    pkg
+                  )}
                   <ArrowUpRight />
                 </button>
               </div>
@@ -227,6 +243,64 @@ function AppWindows({
   );
 }
 
+function SessionTools({ s, t }: { s: Session; t: T }) {
+  const [err, error] = useState("");
+  const [waiting, set] = useState(false);
+  async function send(action: string) {
+    set(true);
+    error("");
+    try {
+      await invoke("desktop_window", {
+        serial: s.serial,
+        label:
+          s.label === "Virtual display"
+            ? "Android Desktop"
+            : s.label === "MP4"
+              ? "Record"
+              : s.label,
+        action,
+      });
+    } catch (e) {
+      error(
+        String(e).includes("Restore")
+          ? t(
+              "Pilih Pulihkan, lalu atur posisi lagi.",
+              "Restore the window before arranging it.",
+            )
+          : t(
+              "Tunggu sampai jendela scrcpy muncul. Keluar dari layar penuh jika perlu.",
+              "Wait for the scrcpy window and leave fullscreen if needed.",
+            ),
+      );
+    } finally {
+      set(false);
+    }
+  }
+  return (
+    <div className="deskActions">
+      {[
+        ["mini", "Mini"],
+        ["left", t("Kiri", "Left")],
+        ["center", t("Tengah", "Center")],
+        ["right", t("Kanan", "Right")],
+        ["pin", t("Sematkan / lepas", "Pin / unpin")],
+        ["minimize", t("Minimalkan", "Minimize")],
+        ["restore", t("Pulihkan", "Restore")],
+      ].map(([key, text]) => (
+        <button key={key} disabled={waiting} onClick={() => send(key)}>
+          {text}
+        </button>
+      ))}
+      {err && <small role="status">{err}</small>}
+    </div>
+  );
+}
+function area() {
+  return {
+    width: window.screen.availWidth || window.innerWidth,
+    height: window.screen.availHeight || window.innerHeight,
+  };
+}
 export function useDesktop({
   t,
   serial,
@@ -367,7 +441,7 @@ export function useDesktop({
       );
       entry.sound = o.sound && !mute;
       sessions([...open.current.values()]);
-      const args = command(o, caps, target, mute);
+      const args = command(o, caps, target, mute, area());
       if (dest) args.push("--record=" + dest);
       if (!current.current.active)
         msg(
@@ -397,6 +471,11 @@ export function useDesktop({
     viewOnly: t("Hanya lihat", "View only"),
     awake: t("Tetap menyala saat dicas", "Stay awake while charging"),
     flex: t("Ikuti ukuran jendela", "Resize with window"),
+    appPin: t("Mengambang di atas", "Float on top"),
+    androidDesktop: t(
+      "Jendela di desktop Android",
+      "Windows within Android desktop",
+    ),
   };
   const toggle = (k: keyof typeof labels, disabled = false) => (
     <button
@@ -432,6 +511,107 @@ export function useDesktop({
     </label>
   );
   const preview = virtualSize(o);
+  const [work, measure] = useState(area);
+  useEffect(() => {
+    if (!active) return;
+    const sync = () => measure(area());
+    sync();
+    window.addEventListener("resize", sync);
+    window.addEventListener("focus", sync);
+    return () => {
+      window.removeEventListener("resize", sync);
+      window.removeEventListener("focus", sync);
+    };
+  }, [active]);
+  const float = floatingSize(o, work);
+  const inherit = o.appLayout === "inherit";
+  const floatPanel = (
+    <div className="floatOptions">
+      <div className="floatDiagram" aria-hidden="true">
+        <div
+          className="floatSample"
+          style={{
+            width: inherit
+              ? "70%"
+              : o.appLayout === "portrait"
+                ? Number(o.appSize) * 0.55 + "%"
+                : o.appSize + "%",
+            aspectRatio: inherit
+              ? "16/9"
+              : o.appLayout === "portrait"
+                ? "9/16"
+                : "16/9",
+          }}
+        >
+          <div />
+          <span
+            style={{
+              fontSize: inherit
+                ? "13px"
+                : Math.round(Number(o.appDpi) / 16) + "px",
+            }}
+          >
+            Aa
+          </span>
+        </div>
+      </div>
+      <div className="floatForm">
+        {choose(
+          "appLayout",
+          t("Bentuk aplikasi", "App layout"),
+          ["portrait", "landscape", "inherit"],
+          (x) =>
+            x === "portrait"
+              ? t("Tegak · 9:16", "Portrait · 9:16")
+              : x === "landscape"
+                ? t("Mendatar · 16:9", "Landscape · 16:9")
+                : t("Ikuti Desktop", "Use Desktop"),
+        )}
+        {choose(
+          "appSize",
+          t("Jendela Windows", "Windows size"),
+          ["55", "70", "85"],
+          (x) =>
+            x === "55"
+              ? "Mini"
+              : x === "70"
+                ? t("Ringkas", "Compact")
+                : t("Besar", "Large"),
+          inherit,
+        )}
+        {choose(
+          "appDpi",
+          t("Teks & ikon", "Text & icons"),
+          ["200", "240", "280", "320"],
+          (x) =>
+            (({
+              "200": t("Kecil", "Small"),
+              "240": t("Sedang", "Medium"),
+              "280": t("Besar", "Large"),
+              "320": t("Ekstra", "Extra"),
+            })[x] || "") +
+            " · " +
+            x,
+          inherit,
+        )}
+        <div className="floatMeta">
+          {!inherit && toggle("appPin")}
+          <small>
+            {inherit
+              ? t(
+                  "Mengikuti setelan layar virtual di bawah.",
+                  "Uses the virtual display settings below.",
+                )
+              : t("Perkiraan awal ", "Initial estimate ") +
+                float.width +
+                " × " +
+                float.height +
+                " px"}
+          </small>
+        </div>
+      </div>
+    </div>
+  );
   const [w, h] = preview.split("x").map(Number);
   const ui = (
     <div className="desk">
@@ -491,6 +671,28 @@ export function useDesktop({
             <ArrowUpRight />
           </button>
         </div>
+        <button
+          className="openFloat"
+          aria-label={t("Jendela mengambang", "Floating windows")}
+          onClick={() => {
+            const panel = document.getElementById("floating-apps");
+            panel?.scrollIntoView({ block: "start" });
+            if (serial && !panel?.querySelector(".appFind"))
+              panel?.querySelector<HTMLButtonElement>(".row button")?.click();
+            panel
+              ?.querySelector<HTMLInputElement>(".appFind input")
+              ?.focus({ preventScroll: true });
+          }}
+        >
+          <AppWindow />
+          <span>{t("Jendela mengambang", "Floating windows")}</span>
+          <small>
+            {inherit
+              ? t("Ikuti Desktop", "Use Desktop")
+              : float.width + " × " + float.height + " px"}
+          </small>
+          <ArrowUpRight />
+        </button>
         <div className="row wrap deskCapture">
           <button
             disabled={unavailable || busy("MP4")}
@@ -519,10 +721,11 @@ export function useDesktop({
           {running.map((s) => (
             <div className="row wrap" key={s.id}>
               <span className="deskDot ok" />
-              <strong className="fill">{s.label}</strong>
+              <strong className="fill">{appName(s.label) || s.label}</strong>
               <small>
                 {s.model} · {s.sound ? "Audio" : t("Senyap", "Muted")}
               </small>
+              <SessionTools s={s} t={t} />
             </div>
           ))}
           <p>
@@ -592,6 +795,23 @@ export function useDesktop({
           </button>
         </p>
       )}
+      {o.viewOnly && (
+        <p>
+          {t(
+            "Hanya lihat aktif. Nonaktifkan untuk kontrol, jendela aplikasi dan ukuran fleksibel.",
+            "View only is enabled. Turn it off for control, app windows and flexible resizing.",
+          )}
+        </p>
+      )}
+      <AppWindows
+        key={serial}
+        controls={floatPanel}
+        serial={serial}
+        t={t}
+        disabled={unavailable || !permitted || probing}
+        busy={busy}
+        launch={(pkg) => launch({ virtual: true, pkg })}
+      />
       <section className="deskControls">
         <div className="row wrap">
           <SlidersHorizontal />
@@ -656,6 +876,14 @@ export function useDesktop({
               "Virtual display, DPI & controls",
             )}
           </summary>
+          {caps.desktop && (
+            <p>
+              {t(
+                "Jendela di desktop Android berlaku saat membuka Virtual display. Hasilnya tergantung dukungan ROM. Untuk membuka aplikasi langsung di Windows, gunakan Jendela mengambang.",
+                "Windows within Android desktop applies to Virtual display on compatible ROMs. Use Floating windows to open an app directly in Windows.",
+              )}
+            </p>
+          )}
           <div className="deskVirtual">
             <div className="deskShape">
               <span
@@ -679,6 +907,7 @@ export function useDesktop({
           </div>
           <div className="row wrap">
             {toggle("flex", !caps.flex || o.viewOnly)}
+            {caps.desktop && toggle("androidDesktop")}
             {toggle("pad", !caps.pad || o.viewOnly)}
             {toggle("awake", !caps.awake || o.viewOnly)}
           </div>
@@ -695,28 +924,12 @@ export function useDesktop({
           </p>
           <small>
             {t(
-              "DPI hanya untuk layar virtual. Angka lebih besar memperbesar teks dan ikon. Gamepad memerlukan dukungan UHID.",
-              "DPI affects only virtual displays. Higher values enlarge text and icons. Gamepad needs UHID support.",
+              "DPI ini untuk layar virtual dan aplikasi dengan pilihan Ikuti Desktop. Angka lebih besar memperbesar teks dan ikon. Gamepad memerlukan dukungan UHID.",
+              "DPI applies to the virtual screen and apps set to Use Desktop. Higher values enlarge text and icons. Gamepad needs UHID support.",
             )}
           </small>
         </details>
       </section>
-      {o.viewOnly && (
-        <p>
-          {t(
-            "Hanya lihat aktif. Nonaktifkan untuk kontrol, jendela aplikasi dan ukuran fleksibel.",
-            "View only is enabled. Turn it off for control, app windows and flexible resizing.",
-          )}
-        </p>
-      )}
-      <AppWindows
-        key={serial}
-        serial={serial}
-        t={t}
-        disabled={unavailable || !permitted || probing}
-        busy={busy}
-        launch={(pkg) => launch({ virtual: true, pkg })}
-      />
       <details className="deskHelp">
         <summary>
           {t("Layar kosong atau terpotong?", "Blank or cropped screen?")}

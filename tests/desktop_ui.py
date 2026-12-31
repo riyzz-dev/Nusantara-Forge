@@ -16,9 +16,10 @@ with sync_playwright() as p:
     page.add_init_script(r"""
     localStorage.seen='1'
     window.isTauri=true
-    window.jobs=[]
+    window.jobs=[];window.controls=[]
     window.__TAURI_EVENT_PLUGIN_INTERNALS__={unregisterListener:()=>{}}
     window.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async(c,x)=>{
+      if(c==='desktop_window'){controls.push(x);return null}
       if(c==='official_release')return null
       if(c==='locate')return 'C:/tools/'+x.name+'.exe'
       if(c==='plugin:dialog|save')return window.destination||null
@@ -29,7 +30,7 @@ with sync_playwright() as p:
           return new Promise((ok,bad)=>jobs.push({...x,ok,bad}))
         }
         if(a==='devices -l')return 'PHONE device model:Infinix_X6882'
-        if(a.includes('query-activities'))return 'org.example.chat/.Start\norg.example.chat/.Settings\ncom.android.settings/com.android.settings.Launcher'
+        if(a.includes('query-activities'))return 'org.example.chat/.Start\norg.example.chat/.Settings\ncom.android.settings/com.android.settings.Launcher\ncom.zhiliaoapp.musically/.Main'
       }
       return ''
     }}
@@ -57,14 +58,24 @@ with sync_playwright() as p:
     page.locator(".deskControls summary").click()
     page.locator('select[aria-label="Bentuk"]').select_option("portrait")
     page.locator('select[aria-label="DPI"]').select_option("240")
-    click("Muat aplikasi")
-    assert page.locator(".appEntry").count()==2
+    click("Jendela mengambang")
+    page.locator(".appFind input").wait_for()
+    assert page.locator(".appEntry").count()==3
+    page.locator(".appFind input").fill("TikTok")
+    assert page.locator(".appEntry").count()==1
+    page.locator(".appFind input").fill("")
+    page.locator('select[aria-label="Jendela Windows"]').select_option("55")
+    page.locator('select[aria-label="Teks & ikon"]').select_option("200")
+    shot("apps")
     page.get_by_title("Favorit org.example.chat").click()
     click("Favorit")
     assert page.locator(".appEntry").count()==1
     click("org.example.chat")
     page.wait_for_function("jobs.length===2")
-    assert page.evaluate("['--new-display=720x1280/240','--flex-display','--no-audio','--start-app=org.example.chat'].every(x=>jobs[1].args.includes(x))")
+    assert page.evaluate("['--new-display=720x1280/200','--always-on-top','--no-audio','--start-app=org.example.chat'].every(x=>jobs[1].args.includes(x))")
+    assert page.evaluate("!jobs[1].args.includes('--flex-display')&&jobs[1].args.some(x=>x.startsWith('--window-height='))")
+    page.locator(".deskActions").last.get_by_role("button",name="Mini",exact=True).click()
+    assert page.evaluate("controls[0].serial==='PHONE'&&controls[0].label==='org.example.chat'&&controls[0].action==='mini'")
     page.evaluate("jobs[0].ok(''); jobs[1].bad('encoder failure')")
     page.locator("section[role=alert] details").wait_for(state="attached")
     page.locator(".deskLive").wait_for(state="detached")

@@ -128,6 +128,9 @@ fn run(
         .stdout(Stdio::piped())
         .spawn()
         .map_err(err)?;
+    let _registration = if name == "scrcpy" {
+        desktop::register(child.id(), &serial, &args)
+    } else { None };
     let transfer = matches!(args.first().map(String::as_str), Some("flash" | "sideload"));
     let stream = child.stderr.take().unwrap();
     let stderr = if transfer {
@@ -433,6 +436,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             locate,
             execute,
+            desktop::desktop_window,
             fetch_tool,
             flash_image,
             drivers::driver_action,
@@ -462,6 +466,7 @@ fn main() {
 }
 
 mod ai;
+mod desktop;
 mod checks;
 mod drivers;
 mod firmware;
