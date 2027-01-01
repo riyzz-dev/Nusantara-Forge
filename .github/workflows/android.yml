@@ -1,0 +1,33 @@
+name: Forge Display on Android
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 android/build.py
+      - name: Prepare an isolated Android 15 emulator
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sdkmanager --install "emulator" "system-images;android-35;google_apis;x86_64"
+          echo no | avdmanager create avd -n forge -k 'system-images;android-35;google_apis;x86_64'
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          emulator -avd forge -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim >/tmp/forge-emulator.log 2>&1 &
+          trap 'adb -e emu kill || true' EXIT
+          for i in {1..90}; do
+            if ! kill -0 $!; then tail -40 /tmp/forge-emulator.log; exit 1; fi
+            if [[ "$(adb -e shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]]; then break; fi
+            sleep 3
+          done
+          adb -e shell input keyevent KEYCODE_WAKEUP
+          sleep 5
+          timeout 120 python3 -u android/smoke.py

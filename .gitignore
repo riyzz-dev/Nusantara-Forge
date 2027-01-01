@@ -6,3 +6,5 @@ ForgeData/
 
 *.pem
 release/
+
+android/forge.jar
