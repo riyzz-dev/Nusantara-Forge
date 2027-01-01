@@ -165,7 +165,6 @@ fn run(
     };
     let out = child.stdout.take().map(read);
     let start = Instant::now();
-    let listing_apps = name == "scrcpy" && args.len() == 1 && args[0] == "--list-apps";
     let limit = match args.first().map(String::as_str) {
         Some("pull" | "push" | "install") => 1800,
         _ => 45,
@@ -174,7 +173,7 @@ fn run(
         if let Some(s) = child.try_wait().map_err(err)? {
             break s;
         }
-        if (name != "scrcpy" || serial.is_empty() || listing_apps) && !transfer && start.elapsed().as_secs() > limit {
+        if (name != "scrcpy" || serial.is_empty()) && !transfer && start.elapsed().as_secs() > limit {
             let _ = child.kill();
             let _ = child.wait();
             return Err("Timeout".into());
@@ -437,6 +436,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             locate,
             execute,
+            display::forge_catalog,
+            display::forge_start,
+            display::forge_poll,
             desktop::desktop_window,
             desktop::desktop_tile,
             fetch_tool,
@@ -469,6 +471,7 @@ fn main() {
 
 mod ai;
 mod desktop;
+mod display;
 mod checks;
 mod drivers;
 mod firmware;

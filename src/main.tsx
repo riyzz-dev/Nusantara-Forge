@@ -1349,8 +1349,8 @@ function App() {
               <h3>{t("Mulai dari sini", "Getting started")}</h3>
               <p>
                 {t(
-                  "1. Buka Unduhan. Cek lokasi Platform Tools dan scrcpy. Pilih folder jika sudah punya. Unduh hanya yang belum tersedia.",
-                  "1. In Downloads, check Platform Tools and scrcpy paths. Select existing folders or download missing tools.",
+                  "1. Buka Unduhan. Cek lokasi Platform Tools. Untuk Mirror, cek juga scrcpy. Pilih folder jika sudah punya. Unduh hanya yang belum tersedia.",
+                  "1. In Downloads, check Platform Tools. For Mirror, also check scrcpy. Select existing folders or download missing tools.",
                 )}
               </p>
               <p>
@@ -1389,8 +1389,8 @@ function App() {
               </p>
               <p>
                 {t(
-                  "Unduh scrcpy dan Platform Tools. Untuk laptop RAM 4 GB, coba Ringan · 30 FPS. Audio mati saat memilih Ringan.",
-                  "Download scrcpy and Platform Tools. On 4 GB laptops try Light · 30 FPS with audio off.",
+                  "Siapkan Platform Tools, izinkan ADB lalu pilih Buka desktop. Coba satu aplikasi dulu. Hanya Mirror dan rekaman Mirror yang memerlukan scrcpy.",
+                  "Set up Platform Tools, authorize ADB and choose Open desktop. Try one app first. Only mirroring and recording the mirror require scrcpy.",
                 )}
               </p>
               <button

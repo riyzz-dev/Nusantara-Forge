@@ -47,14 +47,19 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Island } from "./Island";
-import { type Session } from "./AndroidDesktop";
+import { ForgeWindow } from "./ForgeWindow";
+import {
+  arrange,
+  bound,
+  catalog,
+  virtualScreen,
+  type DeskApp,
+} from "./forgeLayout";
 import { type T } from "./Tools";
 import {
   type Target,
-  type Caps,
   type Options,
   appName,
-  appLabels,
   batteryPercent,
   packageId,
 } from "./desktopOptions";
@@ -64,12 +69,13 @@ type Props = {
   t: T;
   serial: string;
   model: string;
-  caps: Caps;
+  initial: string;
+  mirror: boolean;
   options: Options;
   change: (v: Partial<Options>) => void;
   load: (serial: string) => Promise<{ list: string[]; fallback: boolean }>;
   readPins: () => string[];
-  running: Session[];
+
   launch: (target: Target) => Promise<void>;
   error: string;
   dismiss: () => void;
@@ -105,7 +111,15 @@ const known: [RegExp, string, LucideIcon, string][] = [
 function icon(pkg: string) {
   return known.find(([re]) => re.test(pkg));
 }
+const PhoneIcons = React.createContext(new Map<string, string>());
 function Glyph({ pkg, name }: { pkg: string; name: string }) {
+  const image = React.useContext(PhoneIcons).get(pkg);
+  if (image)
+    return (
+      <span aria-hidden="true" className="fhIcon fhReal">
+        <img draggable={false} src={image} alt="" />
+      </span>
+    );
   const [, , Icon, bg] = icon(pkg) || [];
   const fallback = [
     "#347aba",
@@ -140,29 +154,15 @@ function Glyph({ pkg, name }: { pkg: string; name: string }) {
 }
 const device = (serial: string, name: string, args: string[]) =>
   invoke<string>("execute", { serial, name, args });
-function nativeName(s: Session) {
-  return s.label === "Virtual display"
-    ? "Android Desktop"
-    : s.label === "MP4"
-      ? "Record"
-      : s.label;
-}
-function control(s: Session, action: string) {
-  return invoke("desktop_window", {
-    serial: s.serial,
-    label: nativeName(s),
-    action,
-  });
-}
 type Panel = "apps" | "settings" | "tasks" | "";
 function time(d: Date) {
   return d.toTimeString().slice(0, 5);
 }
 function readTheme() {
   try {
-    return localStorage.getItem("forgeSky") || "lagoon";
+    return localStorage.getItem("forgeSky") || "current";
   } catch {
-    return "lagoon";
+    return "current";
   }
 }
 export function DesktopHome({
@@ -170,11 +170,11 @@ export function DesktopHome({
   serial,
   model,
   options: o,
-  caps,
+  initial,
+  mirror,
   change,
   load,
   readPins,
-  running,
   launch,
   error,
   dismiss,
@@ -182,7 +182,7 @@ export function DesktopHome({
 }: Props) {
   const ref = useRef<HTMLDialogElement>(null),
     search = useRef<HTMLInputElement>(null);
-  const [panel, show] = useState<Panel>(""),
+  const [panel, show] = useState<Panel>(initial === "drawer" ? "apps" : ""),
     [apps, setApps] = useState<string[]>([]),
     [names, setNames] = useState(new Map<string, string>()),
     [query, type] = useState(""),
@@ -194,16 +194,27 @@ export function DesktopHome({
     [now, tick] = useState(() => new Date()),
     [warning, warn] = useState(""),
     [theme, paint] = useState(readTheme);
-  const sessions = useRef(running);
-  sessions.current = running;
-  const next = useRef(new Set<string>());
-  const [manual, arrangeNow] = useState(0);
-  const request = useRef(false);
+  const [running, update] = useState<DeskApp[]>([]);
+  const [front, focus] = useState("");
+  const [icons, setIcons] = useState(new Map<string, string>());
+  const stage = useRef<HTMLDivElement>(null);
+  const boot = useRef(initial);
+  const area = () => ({
+    w: stage.current?.clientWidth || innerWidth - 20,
+    h: stage.current?.clientHeight || innerHeight - 144,
+  });
+  const percent = Number(o.appSize);
+  const available = running;
+  useEffect(() => {
+    function resized() {
+      update((old) => old.map((a) => ({ ...a, box: bound(a.box, area()) })));
+    }
+    window.addEventListener("resize", resized);
+    return () => window.removeEventListener("resize", resized);
+  }, []);
   const searchButton = useRef<HTMLButtonElement>(null);
   const grid = useRef<HTMLDivElement>(null);
-  const blocked = o.viewOnly || !caps.apps || !caps.virtual;
-  const available = running.filter((s) => packageId.test(s.label));
-  const key = available.map((s) => s.id).join("|");
+  const blocked = o.viewOnly;
   function title(p: string) {
     return (
       names.get(p) || appName(p) || icon(p)?.[1] || p.split(".").at(-1) || p
@@ -211,15 +222,13 @@ export function DesktopHome({
   }
   const list = React.useMemo(
     () =>
-      apps
-        .slice()
-        .sort(
-          (a, b) =>
-            title(a).localeCompare(title(b), undefined, {
-              numeric: true,
-              sensitivity: "base",
-            }) || a.localeCompare(b),
-        ),
+      apps.slice().sort(
+        (a, b) =>
+          title(a).localeCompare(title(b), undefined, {
+            numeric: true,
+            sensitivity: "base",
+          }) || a.localeCompare(b),
+      ),
     [apps, names],
   );
   const shortlist = [
@@ -233,16 +242,23 @@ export function DesktopHome({
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
   );
-  function notify() {
-    warn(
-      t(
-        "Jendela belum siap. Pulihkan dari taskbar Windows lalu coba lagi.",
-        "Window unavailable. Restore it from the Windows taskbar and retry.",
-      ),
+  function action(s: DeskApp, a: string) {
+    if (a === "focus" || a === "restore" || a === "maximize") focus(s.id);
+    update((old) =>
+      a === "close"
+        ? old.filter((w) => w.id !== s.id)
+        : old.map((w) =>
+            w.id !== s.id
+              ? w
+              : a === "minimize"
+                ? { ...w, min: true }
+                : a === "maximize"
+                  ? { ...w, max: !w.max, min: false }
+                  : a === "pin"
+                    ? { ...w, pin: !w.pin }
+                    : { ...w, min: false },
+          ),
     );
-  }
-  function action(s: Session, a: string) {
-    control(s, a).catch(notify);
   }
   function toggle(p: Panel) {
     type("");
@@ -279,26 +295,38 @@ export function DesktopHome({
       return;
     }
     if (blocked || !apps.includes(p)) return;
-    if (o.appLayout !== "inherit") next.current.add(p);
-    void launch({ virtual: true, pkg: p }).finally(() =>
-      next.current.delete(p),
+    if (running.length >= 6) {
+      warn(t("Tutup satu jendela dulu.", "Close a window first."));
+      return;
+    }
+    const app: DeskApp = {
+      id: crypto.randomUUID(),
+      serial,
+      label: p,
+      box: { x: 0, y: 0, w: 0, h: 0 },
+      min: false,
+      max: false,
+      pin: false,
+      ...virtualScreen(o),
+    };
+    focus(app.id);
+    update((old) =>
+      old.some((s) => s.label === p)
+        ? old
+        : arrange([...old, app], area(), percent),
     );
   }
-  function tile(items: Session[], size: number, done = new Set<string>()) {
-    return Promise.all(
-      items.map((s, index) =>
-        done.has(s.id)
-          ? undefined
-          : invoke("desktop_tile", {
-              serial,
-              label: nativeName(s),
-              index,
-              count: items.length,
-              size,
-            }).then(() => done.add(s.id)),
-      ),
-    );
-  }
+  useEffect(() => {
+    if (
+      boot.current &&
+      packageId.test(boot.current) &&
+      apps.includes(boot.current)
+    ) {
+      const pkg = boot.current;
+      boot.current = "";
+      open(pkg);
+    }
+  }, [apps]);
   useEffect(() => {
     const node = ref.current!;
     node.showModal();
@@ -306,42 +334,6 @@ export function DesktopHome({
       node.close();
     };
   }, []);
-  useEffect(() => {
-    // Cancel delayed placements when a panel parks the windows, the session
-    // set changes, or the desktop closes. A manual request supersedes auto-fit.
-    if (panel || !available.length) return;
-    const explicit = request.current;
-    if (!explicit && !available.some((s) => next.current.has(s.label))) return;
-    const items = available.slice();
-    const done = new Set<string>();
-    let stopped = false,
-      timer: number;
-    async function arrange(attempt: number) {
-      try {
-        await tile(
-          items,
-          o.appLayout === "inherit" ? 100 : Number(o.appSize),
-          done,
-        );
-        if (!stopped) request.current = false;
-        if (!stopped) items.forEach((s) => next.current.delete(s.label));
-      } catch {
-        if (stopped) return;
-        if (attempt < 13)
-          timer = window.setTimeout(() => arrange(attempt + 1), 450);
-        else {
-          request.current = false;
-          items.forEach((s) => next.current.delete(s.label));
-          notify();
-        }
-      }
-    }
-    timer = window.setTimeout(() => arrange(0), explicit ? 300 : 500);
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-    };
-  }, [key, manual, !!panel, o.appSize, o.appLayout]);
   useEffect(() => {
     let live = true;
     wait(true);
@@ -355,12 +347,23 @@ export function DesktopHome({
         setApps(list);
         all(fallback);
         wait(false);
-        if (caps.listApps && list.length)
-          device(serial, "scrcpy", ["--list-apps"])
-            .then((s) => {
-              if (live) setNames(appLabels(s, list));
+        if (list.length)
+          invoke<string>("forge_catalog", { serial })
+            .then((raw) => {
+              if (!live) return;
+              const data = catalog(raw, list);
+              setNames(data.names);
+              setIcons(data.icons);
             })
-            .catch(() => {});
+            .catch(() => {
+              if (live)
+                warn(
+                  t(
+                    "Ikon HP belum terbaca. Forge memakai ikon lokal.",
+                    "Phone icons unavailable. Using local icons.",
+                  ),
+                );
+            });
       })
       .catch(() => {
         if (live) {
@@ -376,7 +379,7 @@ export function DesktopHome({
     return () => {
       live = false;
     };
-  }, [serial, rev, caps.listApps]);
+  }, [serial, rev]);
   useEffect(() => {
     let live = true,
       pending = false;
@@ -407,12 +410,6 @@ export function DesktopHome({
     const id = setTimeout(() => warn(""), 5000);
     return () => clearTimeout(id);
   }, [warning]);
-  useEffect(() => {
-    if (!panel) return;
-    const items = sessions.current;
-    items.forEach((s) => control(s, "park").catch(() => {}));
-    return () => items.forEach((s) => control(s, "reveal").catch(() => {}));
-  }, [!!panel]);
   React.useLayoutEffect(() => {
     if (panel === "apps") search.current?.focus();
     else if (!panel) {
@@ -450,451 +447,505 @@ export function DesktopHome({
     else exit();
   };
   return createPortal(
-    <dialog
-      className="fh"
-      data-sky={theme}
-      ref={ref}
-      aria-label="Android Desktop"
-      onClose={exit}
-      onCancel={(e) => {
-        e.preventDefault();
-        close();
-      }}
-      onKeyDown={(e) => {
-        // Close only the front panel even when WebView2 sends a non-cancelable
-        // dialog cancel event after several consecutive Escape presses.
-        if (e.key === "Escape" && !e.nativeEvent.isComposing) {
+    <PhoneIcons.Provider value={icons}>
+      <dialog
+        className="fh"
+        data-sky={theme}
+        ref={ref}
+        aria-label="Android Desktop"
+        onClose={exit}
+        onCancel={(e) => {
           e.preventDefault();
-          e.stopPropagation();
-          if (!e.repeat) close();
-          return;
-        }
-        if (
-          (e.ctrlKey && e.key.toLowerCase() === "k") ||
-          (!panel && e.key === "/")
-        ) {
-          e.preventDefault();
-          e.stopPropagation();
-          show("apps");
-          search.current?.focus();
-        }
-      }}
-    >
-      <Island />
-      <div className="fhTop">
-        <button onClick={exit} aria-label={back} title={back}>
-          <ArrowLeft />
-          Forge
-        </button>
-        <span className="fhDevice">
-          <span />
-          {model}
-        </span>
-        <button
-          ref={searchButton}
-          className="fhSearch"
-          onClick={() => toggle("apps")}
-        >
-          <Search />
-          {t("Cari aplikasi", "Search apps")}
-          <kbd>Ctrl K</kbd>
-        </button>
-      </div>
-      <div className="fhTime">
-        <div>{time(now)}</div>
-        {now.toLocaleDateString(t("id-ID", "en-GB"), {
-          weekday: "long",
-          day: "numeric",
-          month: "long",
-        })}
-      </div>
-      <div className="fhShort">
-        <button onClick={() => open("Mirror")}>
-          <Glyph pkg="Mirror" name="Mirror" />
-          <span>Mirror</span>
-        </button>
-        {shortlist.map((p) => (
-          <button key={p} title={p} disabled={blocked} onClick={() => open(p)}>
-            <Glyph pkg={p} name={title(p)} />
-            <span>{title(p)}</span>
-          </button>
-        ))}
-      </div>
-      {blocked && (
-        <div className="fhBlocked">
-          {o.viewOnly
-            ? t(
-                "Matikan Hanya lihat di Forge untuk membuka aplikasi.",
-                "Disable View only in Forge to open apps.",
-              )
-            : t(
-                "Gunakan Mirror atau perbarui scrcpy untuk jendela aplikasi.",
-                "Use Mirror or update scrcpy for app windows.",
-              )}
-        </div>
-      )}
-      {panel && <div className="fhShade" onClick={() => show("")} />}
-      {panel === "apps" && (
-        <div className="fhPanel fhDrawer">
-          <div className="fhLine">
-            <h2>{allApps}</h2>
-            <small>{loading ? "…" : rows.length}</small>
-            <button
-              style={{ marginLeft: "auto" }}
-              title={t("Muat ulang", "Refresh")}
-              disabled={loading}
-              onClick={() => reload(rev + 1)}
-            >
-              <RefreshCw />
-            </button>
-            <button aria-label={t("Tutup", "Close")} onClick={close}>
-              <X />
-            </button>
-          </div>
-          <label className="fhInput">
-            <Search />
-            <input
-              aria-label={t("Cari aplikasi HP", "Search phone apps")}
-              ref={search}
-              placeholder={t(
-                "Cari nama aplikasi atau paket…",
-                "Search by name or package…",
-              )}
-              value={query}
-              onChange={(e) => type(e.target.value)}
-              onKeyDown={(e) => {
-                if (
-                  e.key !== "Enter" ||
-                  !query.trim() ||
-                  e.nativeEvent.isComposing ||
-                  blocked ||
-                  loading
+          close();
+        }}
+        onKeyDown={(e) => {
+          // Close only the front panel even when WebView2 sends a non-cancelable
+          // dialog cancel event after several consecutive Escape presses.
+          if (e.key === "Escape" && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!e.repeat) close();
+            return;
+          }
+          if (
+            (e.ctrlKey && e.key.toLowerCase() === "k") ||
+            (!panel && e.key === "/")
+          ) {
+            e.preventDefault();
+            e.stopPropagation();
+            show("apps");
+            search.current?.focus();
+          }
+        }}
+      >
+        {theme === "current" ? (
+          <div className="fhCurrent" aria-hidden="true" />
+        ) : (
+          <Island />
+        )}
+        <div className="fwStage" ref={stage} inert={!!panel}>
+          {running.map((s, i) => (
+            <ForgeWindow
+              key={s.id}
+              app={s}
+              title={title(s.label)}
+              icon={<Glyph pkg={s.label} name={title(s.label)} />}
+              t={t}
+              level={(s.pin ? 20 : 0) + (front === s.id ? 10 : i)}
+              act={(a) => action(s, a)}
+              move={(box) =>
+                update((prev) =>
+                  prev.map((w) =>
+                    w.id === s.id ? { ...w, box: bound(box, area()) } : w,
+                  ),
                 )
-                  return;
-                e.preventDefault();
-                e.stopPropagation();
-                const term = query.trim().toLowerCase();
-                const exact = rows.filter(
-                  (p) =>
-                    p.toLowerCase() === term || title(p).toLowerCase() === term,
-                );
-                if (rows.length === 1) open(rows[0]);
-                else if (exact.length === 1) open(exact[0]);
-              }}
+              }
             />
-          </label>
-          <small>
-            {fallback
-              ? t(
-                  "Daftar paket cadangan. Sebagian paket mungkin tidak bisa dibuka.",
-                  "Fallback package list. Some packages may not open.",
-                )
-              : t(
-                  "Klik bintang untuk menaruh pintasan di desktop.",
-                  "Star an app to put it on your desktop.",
-                )}
-          </small>
-          {!rows.length && (
-            <p>
-              {loading
-                ? t("Membaca aplikasi…", "Loading apps…")
-                : t("Tidak ada aplikasi yang cocok.", "No matching apps.")}
-            </p>
+          ))}
+        </div>
+        <div className="fhTop">
+          <button onClick={exit} aria-label={back} title={back}>
+            <ArrowLeft />
+            Forge
+          </button>
+          <span className="fhDevice">
+            <span />
+            {model}
+          </span>
+          <button
+            ref={searchButton}
+            className="fhSearch"
+            onClick={() => toggle("apps")}
+          >
+            <Search />
+            {t("Cari aplikasi", "Search apps")}
+            <kbd>Ctrl K</kbd>
+          </button>
+        </div>
+        <div className="fhTime">
+          <div>{time(now)}</div>
+          {now.toLocaleDateString(t("id-ID", "en-GB"), {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+          })}
+        </div>
+        <div className="fhShort">
+          {mirror && (
+            <button onClick={() => open("Mirror")}>
+              <Glyph pkg="Mirror" name="Mirror" />
+              <span>Mirror</span>
+            </button>
           )}
-          <div className="fhGrid" ref={grid}>
-            {rows.map((p) => (
-              <div key={p}>
+          {shortlist.map((p) => (
+            <button
+              key={p}
+              title={p}
+              disabled={blocked}
+              onClick={() => open(p)}
+            >
+              <Glyph pkg={p} name={title(p)} />
+              <span>{title(p)}</span>
+            </button>
+          ))}
+        </div>
+        {blocked && (
+          <div className="fhBlocked">
+            {t(
+              "Matikan Hanya lihat untuk membuka aplikasi.",
+              "Disable View only to open apps.",
+            )}
+          </div>
+        )}
+        {panel && <div className="fhShade" onClick={() => show("")} />}
+        {panel === "apps" && (
+          <div className="fhPanel fhDrawer">
+            <div className="fhLine">
+              <h2>{allApps}</h2>
+              <small>{loading ? "…" : rows.length}</small>
+              <button
+                style={{ marginLeft: "auto" }}
+                title={t("Muat ulang", "Refresh")}
+                disabled={loading}
+                onClick={() => reload(rev + 1)}
+              >
+                <RefreshCw />
+              </button>
+              <button aria-label={t("Tutup", "Close")} onClick={close}>
+                <X />
+              </button>
+            </div>
+            <label className="fhInput">
+              <Search />
+              <input
+                aria-label={t("Cari aplikasi HP", "Search phone apps")}
+                ref={search}
+                placeholder={t(
+                  "Cari nama aplikasi atau paket…",
+                  "Search by name or package…",
+                )}
+                value={query}
+                onChange={(e) => type(e.target.value)}
+                onKeyDown={(e) => {
+                  if (
+                    e.key !== "Enter" ||
+                    !query.trim() ||
+                    e.nativeEvent.isComposing ||
+                    blocked ||
+                    loading
+                  )
+                    return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const term = query.trim().toLowerCase();
+                  const exact = rows.filter(
+                    (p) =>
+                      p.toLowerCase() === term ||
+                      title(p).toLowerCase() === term,
+                  );
+                  if (rows.length === 1) open(rows[0]);
+                  else if (exact.length === 1) open(exact[0]);
+                }}
+              />
+            </label>
+            <small>
+              {fallback
+                ? t(
+                    "Daftar paket cadangan. Sebagian paket mungkin tidak bisa dibuka.",
+                    "Fallback package list. Some packages may not open.",
+                  )
+                : t(
+                    "Klik bintang untuk menaruh pintasan di desktop.",
+                    "Star an app to put it on your desktop.",
+                  )}
+            </small>
+            {!rows.length && (
+              <p>
+                {loading
+                  ? t("Membaca aplikasi…", "Loading apps…")
+                  : t("Tidak ada aplikasi yang cocok.", "No matching apps.")}
+              </p>
+            )}
+            <div className="fhGrid" ref={grid}>
+              {rows.map((p) => (
+                <div key={p}>
+                  <button
+                    className="fhLaunch"
+                    disabled={blocked}
+                    title={p}
+                    onClick={() => open(p)}
+                  >
+                    <Glyph pkg={p} name={title(p)} />
+                    <span>{title(p)}</span>
+                  </button>
+                  <button
+                    className="fhStar"
+                    aria-label={
+                      (pins.includes(p)
+                        ? t("Lepas ", "Unpin ")
+                        : t("Sematkan ", "Pin ")) + title(p)
+                    }
+                    aria-pressed={pins.includes(p)}
+                    onClick={() => pin(p)}
+                  >
+                    <Star fill={pins.includes(p) ? "currentColor" : "none"} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        {panel === "settings" && (
+          <div className="fhPanel fhQuick">
+            <div className="fhLine">
+              <h2>{settings}</h2>
+              <button
+                style={{ marginLeft: "auto" }}
+                aria-label={t("Tutup", "Close")}
+                onClick={close}
+              >
+                <X />
+              </button>
+            </div>
+            <label>
+              {t("Wallpaper", "Wallpaper")}
+              <select
+                value={theme}
+                onChange={(e) => {
+                  paint(e.target.value);
+                  try {
+                    localStorage.forgeSky = e.target.value;
+                  } catch {}
+                }}
+              >
+                <option value="current">Arus</option>
+                <option value="lagoon">Telaga</option>
+                <option value="dusk">Senja</option>
+                <option value="night">Malam</option>
+              </select>
+            </label>
+            <label>
+              {t("Bentuk aplikasi", "App layout")}
+              <select
+                value={o.appLayout}
+                onChange={(e) => change({ appLayout: e.target.value })}
+              >
+                <option value="portrait">
+                  {t("Tegak", "Portrait")} · 9:16
+                </option>
+                <option value="landscape">
+                  {t("Mendatar", "Landscape")} · 16:9
+                </option>
+                <option value="inherit">
+                  {t("Ikuti Desktop", "Use Desktop")}
+                </option>
+              </select>
+            </label>
+            <label>
+              {t("Ukuran jendela", "Window size")}
+              <select
+                value={o.appSize}
+                disabled={o.appLayout === "inherit"}
+                onChange={(e) => change({ appSize: e.target.value })}
+              >
+                <option value="55">Mini</option>
+                <option value="70">{t("Ringkas", "Compact")}</option>
+                <option value="85">{t("Besar", "Large")}</option>
+              </select>
+            </label>
+            <label>
+              {t("Teks & ikon", "Text & icons")}
+              <select
+                value={o.appDpi}
+                disabled={o.appLayout === "inherit"}
+                onChange={(e) => change({ appDpi: e.target.value })}
+              >
+                {["200", "240", "280", "320"].map((d) => (
+                  <option key={d} value={d}>
+                    {d} DPI
+                  </option>
+                ))}
+              </select>
+            </label>
+            <small>
+              {t(
+                "Buka ulang aplikasi untuk menerapkan ukuran baru.",
+                "Reopen an app to apply resizing.",
+              )}
+            </small>
+            <div className="fhLine fhMedia">
+              {[
+                [
+                  t("Kecilkan volume", "Volume down"),
+                  Volume1,
+                  () => volume("DOWN"),
+                ],
+                [
+                  t("Sebelumnya", "Previous"),
+                  SkipBack,
+                  () => media("PREVIOUS"),
+                ],
+                [
+                  t("Putar atau jeda", "Play or pause"),
+                  Pause,
+                  () => media("PLAY_PAUSE"),
+                ],
+                [t("Berikutnya", "Next"), SkipForward, () => media("NEXT")],
+                [
+                  t("Besarkan volume", "Volume up"),
+                  Volume2,
+                  () => volume("UP"),
+                ],
+              ].map(([label, Icon, fn]) => {
+                const I = Icon as LucideIcon;
+                return (
+                  <button
+                    key={String(label)}
+                    title={String(label)}
+                    aria-label={String(label)}
+                    disabled={o.viewOnly}
+                    onClick={fn as () => void}
+                  >
+                    <I />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        {panel === "tasks" && (
+          <div className="fhPanel fhTasks">
+            <div className="fhLine">
+              <h2>{t("Jendela terbuka", "Open windows")}</h2>
+              <button
+                style={{ marginLeft: "auto" }}
+                aria-label={t("Tutup", "Close")}
+                onClick={close}
+              >
+                <X />
+              </button>
+            </div>
+            {!running.length && (
+              <p>
+                {t(
+                  "Buka aplikasi lewat tombol kisi di taskbar.",
+                  "Open apps from the grid button in the taskbar.",
+                )}
+              </p>
+            )}
+            {running.map((s) => (
+              <div className="fhLine" key={s.id}>
                 <button
-                  className="fhLaunch"
-                  disabled={blocked}
-                  title={p}
-                  onClick={() => open(p)}
+                  className="fhTask"
+                  onClick={() => {
+                    show("");
+                    action(s, "focus");
+                  }}
                 >
-                  <Glyph pkg={p} name={title(p)} />
-                  <span>{title(p)}</span>
+                  <Glyph name={title(s.label)} pkg={s.label} />
+                  <span>{title(s.label)}</span>
                 </button>
                 <button
-                  className="fhStar"
-                  aria-label={
-                    (pins.includes(p)
-                      ? t("Lepas ", "Unpin ")
-                      : t("Sematkan ", "Pin ")) + title(p)
-                  }
-                  aria-pressed={pins.includes(p)}
-                  onClick={() => pin(p)}
+                  title={t("Sematkan atau lepas", "Toggle always on top")}
+                  aria-pressed={s.pin}
+                  onClick={() => action(s, "pin")}
                 >
-                  <Star fill={pins.includes(p) ? "currentColor" : "none"} />
+                  <Pin />
+                </button>
+                <button
+                  title={t("Minimalkan", "Minimize")}
+                  onClick={() => action(s, "minimize")}
+                >
+                  <Minus />
+                </button>
+                <button
+                  title={t("Pulihkan", "Restore")}
+                  onClick={() => {
+                    show("");
+                    action(s, "restore");
+                  }}
+                >
+                  <Maximize2 />
                 </button>
               </div>
             ))}
           </div>
-        </div>
-      )}
-      {panel === "settings" && (
-        <div className="fhPanel fhQuick">
-          <div className="fhLine">
-            <h2>{settings}</h2>
+        )}
+        {(warning || error) && (
+          <div className="fhWarn" role="alert">
+            <div>
+              {warning ||
+                t(
+                  "Sesi gagal. Coba Mirror atau periksa log di Forge.",
+                  "Session failed. Try Mirror or see the log in Forge.",
+                )}
+            </div>
             <button
-              style={{ marginLeft: "auto" }}
-              aria-label={t("Tutup", "Close")}
-              onClick={close}
-            >
-              <X />
-            </button>
-          </div>
-          <label>
-            {t("Wallpaper", "Wallpaper")}
-            <select
-              value={theme}
-              onChange={(e) => {
-                paint(e.target.value);
-                try {
-                  localStorage.forgeSky = e.target.value;
-                } catch {}
+              aria-label={t("Tutup pesan", "Dismiss")}
+              onClick={() => {
+                warn("");
+                dismiss();
               }}
             >
-              <option value="lagoon">Telaga</option>
-              <option value="dusk">Senja</option>
-              <option value="night">Malam</option>
-            </select>
-          </label>
-          <label>
-            {t("Bentuk aplikasi", "App layout")}
-            <select
-              value={o.appLayout}
-              onChange={(e) => change({ appLayout: e.target.value })}
-            >
-              <option value="portrait">{t("Tegak", "Portrait")} · 9:16</option>
-              <option value="landscape">
-                {t("Mendatar", "Landscape")} · 16:9
-              </option>
-              <option value="inherit">
-                {t("Ikuti Desktop", "Use Desktop")}
-              </option>
-            </select>
-          </label>
-          <label>
-            {t("Ukuran jendela", "Window size")}
-            <select
-              value={o.appSize}
-              disabled={o.appLayout === "inherit"}
-              onChange={(e) => change({ appSize: e.target.value })}
-            >
-              <option value="55">Mini</option>
-              <option value="70">{t("Ringkas", "Compact")}</option>
-              <option value="85">{t("Besar", "Large")}</option>
-            </select>
-          </label>
-          <label>
-            {t("Teks & ikon", "Text & icons")}
-            <select
-              value={o.appDpi}
-              disabled={o.appLayout === "inherit"}
-              onChange={(e) => change({ appDpi: e.target.value })}
-            >
-              {["200", "240", "280", "320"].map((d) => (
-                <option key={d} value={d}>
-                  {d} DPI
-                </option>
-              ))}
-            </select>
-          </label>
-          <small>
-            {t(
-              "Buka ulang aplikasi untuk menerapkan ukuran baru.",
-              "Reopen an app to apply resizing.",
-            )}
-          </small>
-          <div className="fhLine fhMedia">
-            {[
-              [
-                t("Kecilkan volume", "Volume down"),
-                Volume1,
-                () => volume("DOWN"),
-              ],
-              [t("Sebelumnya", "Previous"), SkipBack, () => media("PREVIOUS")],
-              [
-                t("Putar atau jeda", "Play or pause"),
-                Pause,
-                () => media("PLAY_PAUSE"),
-              ],
-              [t("Berikutnya", "Next"), SkipForward, () => media("NEXT")],
-              [t("Besarkan volume", "Volume up"), Volume2, () => volume("UP")],
-            ].map(([label, Icon, fn]) => {
-              const I = Icon as LucideIcon;
-              return (
-                <button
-                  key={String(label)}
-                  title={String(label)}
-                  aria-label={String(label)}
-                  disabled={o.viewOnly}
-                  onClick={fn as () => void}
-                >
-                  <I />
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-      {panel === "tasks" && (
-        <div className="fhPanel fhTasks">
-          <div className="fhLine">
-            <h2>{t("Jendela terbuka", "Open windows")}</h2>
-            <button
-              style={{ marginLeft: "auto" }}
-              aria-label={t("Tutup", "Close")}
-              onClick={close}
-            >
               <X />
             </button>
           </div>
-          {!running.length && (
-            <p>
-              {t(
-                "Buka aplikasi lewat tombol kisi di taskbar.",
-                "Open apps from the grid button in the taskbar.",
-              )}
-            </p>
-          )}
-          {running.map((s) => (
-            <div className="fhLine" key={s.id}>
+        )}
+        <div className="fhBar">
+          <div className="fhLeft">
+            <button
+              title={layout}
+              aria-label={layout}
+              disabled={!available.length}
+              onClick={() => {
+                show("");
+                update((old) => arrange(old, area(), percent, true));
+              }}
+            >
+              <Columns3 />
+            </button>
+            <button
+              title={t("Tampilkan desktop", "Show desktop")}
+              aria-label={t("Tampilkan desktop", "Show desktop")}
+              disabled={!running.length}
+              onClick={() => {
+                update((old) => old.map((s) => ({ ...s, min: true })));
+                show("");
+              }}
+            >
+              <PanelBottom />
+            </button>
+          </div>
+          <div className="fhCenter">
+            <button
+              title={allApps}
+              aria-label={allApps}
+              aria-pressed={panel === "apps"}
+              onClick={() => toggle("apps")}
+            >
+              <LayoutGrid />
+            </button>
+            <button
+              title={t("Jendela terbuka", "Open windows")}
+              aria-label={t("Jendela terbuka", "Open windows")}
+              aria-pressed={panel === "tasks"}
+              onClick={() => toggle("tasks")}
+            >
+              <Layers />
+            </button>
+            {shortlist
+              .filter((p) => !running.some((s) => s.label === p))
+              .slice(0, Math.max(0, 4 - running.length))
+              .map((p) => (
+                <button
+                  key={p}
+                  className="fhDock"
+                  title={title(p)}
+                  disabled={blocked}
+                  aria-label={t("Buka ", "Open ") + title(p)}
+                  onClick={() => open(p)}
+                >
+                  <Glyph pkg={p} name={title(p)} />
+                </button>
+              ))}
+            {running.map((s) => (
               <button
-                className="fhTask"
+                key={s.id}
+                title={title(s.label)}
+                aria-label={t("Fokus ", "Focus ") + title(s.label)}
+                className={
+                  "fhRunning" +
+                  (s.min ? " minimized" : s.id === front ? " current" : "")
+                }
                 onClick={() => {
                   show("");
                   action(s, "focus");
                 }}
               >
                 <Glyph name={title(s.label)} pkg={s.label} />
-                <span>{title(s.label)}</span>
               </button>
-              <button
-                title={t("Sematkan atau lepas", "Toggle always on top")}
-                onClick={() => action(s, "pin")}
-              >
-                <Pin />
-              </button>
-              <button
-                title={t("Minimalkan", "Minimize")}
-                onClick={() => action(s, "minimize")}
-              >
-                <Minus />
-              </button>
-              <button
-                title={t("Pulihkan", "Restore")}
-                onClick={() => {
-                  show("");
-                  action(s, "restore");
-                }}
-              >
-                <Maximize2 />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-      {(warning || error) && (
-        <div className="fhWarn" role="alert">
-          <div>
-            {warning ||
-              t(
-                "Sesi gagal. Coba Mirror atau periksa log di Forge.",
-                "Session failed. Try Mirror or see the log in Forge.",
-              )}
+            ))}
           </div>
-          <button
-            aria-label={t("Tutup pesan", "Dismiss")}
-            onClick={() => {
-              warn("");
-              dismiss();
-            }}
-          >
-            <X />
-          </button>
-        </div>
-      )}
-      <div className="fhBar">
-        <div className="fhLeft">
-          <button
-            title={layout}
-            aria-label={layout}
-            disabled={!available.length}
-            onClick={() => {
-              show("");
-              request.current = true;
-              available.forEach((s) => action(s, "restore"));
-              arrangeNow((i) => i + 1);
-            }}
-          >
-            <Columns3 />
-          </button>
-          <button
-            title={t("Tampilkan desktop", "Show desktop")}
-            aria-label={t("Tampilkan desktop", "Show desktop")}
-            disabled={!running.length}
-            onClick={() => {
-              next.current.clear();
-              request.current = false;
-              arrangeNow((i) => i + 1);
-              running.forEach((s) => action(s, "minimize"));
-              show("");
-            }}
-          >
-            <PanelBottom />
-          </button>
-        </div>
-        <div className="fhCenter">
-          <button
-            title={allApps}
-            aria-label={allApps}
-            aria-pressed={panel === "apps"}
-            onClick={() => toggle("apps")}
-          >
-            <LayoutGrid />
-          </button>
-          <button
-            title={t("Jendela terbuka", "Open windows")}
-            aria-label={t("Jendela terbuka", "Open windows")}
-            aria-pressed={panel === "tasks"}
-            onClick={() => toggle("tasks")}
-          >
-            <Layers />
-          </button>
-          {running.map((s) => (
+          <div className="fhRight">
             <button
-              key={s.id}
-              title={title(s.label)}
-              aria-label={t("Fokus ", "Focus ") + title(s.label)}
-              className="fhRunning"
-              onClick={() => {
-                show("");
-                action(s, "focus");
-              }}
+              title={settings}
+              aria-label={settings}
+              aria-pressed={panel === "settings"}
+              onClick={() => toggle("settings")}
             >
-              <Glyph name={title(s.label)} pkg={s.label} />
+              {battery && (
+                <>
+                  <BatteryMedium />
+                  {battery}
+                </>
+              )}
+              <Settings2 />
             </button>
-          ))}
+            <span>{time(now)}</span>
+          </div>
         </div>
-        <div className="fhRight">
-          <button
-            title={settings}
-            aria-label={settings}
-            aria-pressed={panel === "settings"}
-            onClick={() => toggle("settings")}
-          >
-            {battery && (
-              <>
-                <BatteryMedium />
-                {battery}
-              </>
-            )}
-            <Settings2 />
-          </button>
-          <span>{time(now)}</span>
-        </div>
-      </div>
-    </dialog>,
+      </dialog>
+    </PhoneIcons.Provider>,
     document.body,
   );
 }

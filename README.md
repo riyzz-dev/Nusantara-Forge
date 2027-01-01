@@ -1,9 +1,15 @@
-# Nusantara Forge · 0.5.4 Alpha
+# Nusantara Forge · 0.6.0 Alpha
 Riyzz · Windows 10/11 x64 · Rust, Tauri 2, React dan TypeScript
 
-Toolkit Windows untuk ADB, Fastboot, pengelolaan perangkat dan Android Desktop berbasis scrcpy. Flash Center masih eksperimental.
+Toolkit Windows untuk ADB, Fastboot, pengelolaan perangkat dan Android Desktop dengan Forge Display lewat ADB. Flash Center masih eksperimental.
 
 [Build Windows](https://github.com/riyzz-dev/Nusantara-Forge/actions) · [Rilis](https://github.com/riyzz-dev/Nusantara-Forge/releases)
+
+## Update 0.6.0 Alpha
+
+**Android Desktop → Buka desktop** menggunakan Forge Display di Android 11 ke atas. Aplikasi berjalan di HP dan muncul dalam jendela di dalam Forge. Cukup siapkan Platform Tools dan izinkan ADB. scrcpy hanya diperlukan untuk Mirror dan rekaman Mirror.
+
+Lihat [checklist dan petunjuk 0.6.0](UPDATE-0.6.0.md).
 
 ## Update 0.5.4 Alpha
 
@@ -53,14 +59,14 @@ Sumber teknis untuk pemelihara meliputi [Windows Configuration Manager](https://
 
 Sumber pembaruan GitHub yang dituju adalah `riyzz-dev/Nusantara-Forge`. Forge memeriksa nomor versi rilis publik saat dibuka. Pilih **Pembaruan → GitHub Releases** untuk membuka unduhan resmi. Pengaturan lama yang tersimpan tetap dipakai. Untuk kembali ke sumber bawaan, gunakan Reset. Untuk berhenti memeriksa saat startup, hapus centang cek otomatis lalu klik Simpan & cek.
 
-## Panduan 0.5.4 Alpha
+## Panduan 0.6.0 Alpha
 
 Kode Forge gratis dengan lisensi MIT. Versi ini untuk pengujian. Mulai dari Ringkasan dan Mirror. Uji koneksi sebelum mencoba operasi yang mengubah HP.
 
 - **Ringkasan** memindai perangkat setiap 5 detik saat terlihat dan jeda selama operasi tertentu. Pilih serial tujuan. Catat model, kode ro.product.device, build dan slot. Data CPU, GPU dan kernel bergantung pada izin ROM. Riwayat menyimpan hingga 100 aktivitas lokal, bisa dinonaktifkan dan dihapus. Periksa log sebelum membagikannya.
 - **Driver Manager** memindai USB Windows saat dibuka. Pilih antarmuka HP lalu Cari driver untuk mencocokkan ID hardware di Windows Update. Code 28 berarti driver belum tersedia. Jika ada pembaruan dengan lisensi yang telah diterima, gunakan Unduh & pasang lalu setujui UAC hanya setelah memeriksa sumber. Windows mengatur lokasi unduhan pembaruan. Jika tidak tersedia, buka situs resmi merek lewat katalog. Windows yang layanan Update atau PowerShell-nya dihapus mungkin tidak mendukung fungsi ini.
 - **Google USB** menyediakan paket r13 untuk perangkat yang cocok. Baca lisensi di halaman resmi, pilih folder, lalu tunggu pemeriksaan SHA-256 dan ekstraksi. Pilih INF dari paket lengkap untuk instalasi lokal. Backup mengekspor driver OEM ke folder yang dipilih. Untuk memulihkannya pilih INF dari hasil ekspor. Driver terpasang pada Windows di PC itu. Jika verifikasi belum pasti atau perlu restart, ikuti petunjuk lalu pindai ulang.
-- **Android Desktop → Muat aplikasi** menampilkan nama paket. Klik aplikasi yang memiliki launcher untuk membuka jendela Windows terpisah lewat scrcpy dengan dukungan new-display dan start-app. Pindah dan ubah ukuran dari bingkai Windows. Coba 720p dan 30 FPS, satu jendela dulu. Fitur ini bergantung pada layar virtual ROM dan izin aplikasi. Samsung DeX asli tidak disertakan.
+- **Android Desktop → Buka desktop** lalu pilih ikon aplikasi. Seret judul untuk pindah dan sudut kanan bawah untuk mengubah ukuran. Gunakan Ctrl+K untuk mencari. Tombol kembali ke Forge menutup jendela aplikasi. Dukungan layar kedua tergantung ROM dan aplikasi.
 - **Flash Center → Periksa berkas** membaca IMG, ZIP, TGZ, GZ berisi tar, BIN, XML dan TXT termasuk scatter. Pratinjau terbatas. Folder atau seret file di tab Fastboot untuk mencocokkan nama IMG. Pilih manual bila ada beberapa kandidat. Penulisan tetap satu target per konfirmasi.
 - **Flash Center → Full OTA** mengirim paket lewat ADB sideload untuk perangkat dengan recovery bawaan yang mendukungnya. Cadangkan data, cocokkan region dan build perangkat, ambil full OTA ZIP serta SHA-256 dari vendor. Di recovery pilih Apply update from ADB, lalu pilih serial sideload di Forge. Masukkan kode perangkat yang dicatat dan hash vendor. Klik Periksa. Metadata ZIP harus mencantumkan kode dan build. Paket dengan tanda incremental, wipe atau downgrade ditolak. Periksa identitas HP sendiri, karena kode yang dimasukkan tidak dibaca dari recovery. Periksa ulang sebelum menyetujui. Jangan cabut kabel. Pastikan recovery menyatakan instalasi berhasil sebelum reboot. Transfer selesai saja belum menjamin OS terpasang. Jika syarat tidak terpenuhi, hentikan dan gunakan panduan resmi produsen.
 - Tidak mendukung flash via Odin, EDL, BROM, scatter atau perangkat mati total. Dukungan khusus vendor memerlukan validasi per model.
@@ -77,7 +83,7 @@ Tutup Forge dan scrcpy. Untuk portable, ekstrak ZIP baru ke folder baru dan sali
 
 Forge mencari executable di folder pilihan tersimpan, direktori data, folder EXE, subfolder platform-tools dan scrcpy, tools, lokasi data lokal, Android SDK, WinGet dan PATH. Deteksi berdasarkan keberadaan file, tidak membuktikan keaslian atau kesehatan binary. Periksa lokasi yang ditampilkan. Untuk instalasi khusus, pilih folder secara manual. Forge tidak memindai seluruh disk. Jika dua executable Platform Tools sudah ada, atau scrcpy tersedia, unduhan terkait dinonaktifkan. Magisk dan KernelSU tetap unduhan APK manual.
 
-Di Android Desktop, pilih Pas layar atau Layar penuh lalu buka sesi baru. Pas layar membiarkan scrcpy menentukan ukuran dari video. Bilah hitam dapat muncul untuk menjaga proporsi gambar. Ukuran awal layar virtual otomatis 1280×720 jika bentuknya 16:9.
+Untuk Mirror, pilih Pas layar atau Layar penuh lalu buka sesi baru. Pas layar membiarkan scrcpy menentukan ukuran dari video. Bilah hitam dapat muncul untuk menjaga proporsi gambar.
 
 ## Pembaruan mulai 0.2.1
 Versi 0.1.0 dan 0.2.0 perlu diperbarui manual satu kali. Untuk portable, setelah membuat cadangan kamu juga bisa mengekstrak paket portable ke dalam folder lama dan mengganti file aplikasi. Biarkan ForgeData tetap ada. Tidak perlu mengunduh ulang Platform Tools atau scrcpy yang masih tersedia.
@@ -118,7 +124,7 @@ Fitur ini menulis langsung ke partisi perangkat. Belum ada uji penulisan fisik. 
 5. Di HP milikmu, aktifkan USB debugging dan setujui sidik jari PC pribadi. Pindai ulang setelah memasang kabel atau berpindah mode. Jika ada beberapa perangkat, pilih serial tujuan sebelum bekerja. Tunggu operasi selesai sebelum pindah perangkat. Matikan debugging setelah selesai.
 6. Wi-Fi — gunakan jaringan pribadi. Masukkan IP dan port pairing beserta kode dari Wireless debugging di HP, klik pair. Ganti alamat dengan IP dan port koneksi utama, klik connect. Jangan membagikan kode.
 7. Coba Terminal dengan shell getprop ro.product.model atau getvar product di fastboot. Perintah langsung berjalan pada perangkat terpilih setelah konfirmasi. Hindari perintah yang belum dipahami. Terminal mendukung satu perintah per eksekusi, riwayat sesi dan tombol panah. Tidak ada shell interaktif. Batas 45 detik untuk perintah umum, 30 menit untuk transfer dan instalasi.
-8. Android Desktop membuka jendela scrcpy terpisah. Coba 1280x720, 30 FPS dan Mirror dahulu. Angka resolusi Mirror membatasi sisi terpanjang. Virtual display memakai ukuran yang dipilih. Audio, gamepad, clipboard, launcher dan multitasking mengikuti kemampuan HP dan scrcpy. Tutup jendela untuk menyelesaikan rekaman MP4.
+8. Buka Android Desktop lalu pilih Buka desktop untuk menjalankan aplikasi melalui Forge Display. Pilih Mirror untuk menyalin layar utama ke jendela scrcpy terpisah. Resolusi Mirror membatasi sisi terpanjang. Tutup jendela rekaman untuk menyelesaikan MP4.
 
 ## Batas Alpha
 - Paket Windows x64 untuk pengujian. Pemasangan interaktif dan HP fisik perlu diuji. Windows modifikasi mungkin kehilangan WebView2 atau driver. Tidak ada jaminan semua model berfungsi.
@@ -129,7 +135,7 @@ Fitur ini menulis langsung ke partisi perangkat. Belum ada uji penulisan fisik. 
 - Gratis dengan lisensi MIT untuk kode Forge. Tidak ada premium di Alpha. Lisensi komponen pihak ketiga berlaku terpisah.
 
 ## Build
-Windows x64 dengan Rust stable MSVC, Visual Studio Build Tools C++, Windows SDK, WebView2 dan Node.js 22. Dari root repo jalankan npm ci --legacy-peer-deps lalu npm run tauri dev atau npm run tauri build. File di src-tauri/target/release. Untuk GitHub Actions, taruh isi ZIP sumber termasuk .github di root repo. Push menjalankan workflow Windows x64. Artifacts berisi installer NSIS dan ZIP portable. Folder node_modules dan target tidak disertakan. setup.nsi untuk paket lokal MinGW saja, build GitHub menggunakan konfigurasi Tauri.
+Windows x64 dengan Rust stable MSVC, Visual Studio Build Tools C++, Windows SDK, WebView2 dan Node.js 22. Untuk membangun Forge Display siapkan JDK 17, Python 3, ANDROID_HOME dengan Android SDK Platform 35 dan Build Tools 35, lalu jalankan `python android/build.py`. Berkas android/forge.jar disertakan di EXE saat kompilasi. Dari root repo jalankan npm ci --legacy-peer-deps lalu npm run tauri dev atau npm run tauri build. File di src-tauri/target/release. Untuk GitHub Actions, taruh isi ZIP sumber termasuk .github di root repo. Push menjalankan workflow Windows x64. Artifacts berisi installer NSIS dan ZIP portable. Folder node_modules dan target tidak disertakan. setup.nsi untuk paket lokal MinGW saja, build GitHub menggunakan konfigurasi Tauri.
 
 ## Sumber unduhan
 - https://developer.android.com/studio/terms
@@ -147,4 +153,4 @@ Forge menampilkan SHA-256 hasil unduhan dan membandingkan dengan digest GitHub j
 
 Uji alur Rescue Center dengan Playwright Python dan Chromium lewat `python tests/rescue_ui.py` setelah `npm run build`. Pengujian memakai data simulasi dan tidak menghubungi HP. Pada Windows, `cargo test --locked --manifest-path src-tauri/Cargo.toml` juga menguji pembacaan inventaris USB.
 
-Jalankan `node --experimental-strip-types tests/desktop.mjs` menggunakan Node 22.18+ untuk memeriksa opsi scrcpy. Setelah build, jalankan `python tests/desktop_ui.py` untuk simulasi antarmuka, sesi bersamaan dan rekaman.
+Jalankan `node --experimental-strip-types tests/desktop.mjs` menggunakan Node 22.18+ untuk memeriksa Forge Display dan opsi Mirror. Setelah build, jalankan `python tests/desktop_ui.py` untuk simulasi antarmuka, sesi bersamaan dan rekaman.

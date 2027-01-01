@@ -1,7 +1,7 @@
 Unicode True
 !include "MUI2.nsh"
-Name "Nusantara Forge 0.5.4 Alpha"
-OutFile "../Nusantara-Forge-Setup-0.5.4-x64.exe"
+Name "Nusantara Forge 0.6.0 Alpha"
+OutFile "../Nusantara-Forge-Setup-0.6.0-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\Nusantara Forge"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma

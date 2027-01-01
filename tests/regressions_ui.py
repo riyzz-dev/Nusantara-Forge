@@ -40,7 +40,7 @@ with sync_playwright() as pw:
       if(a.includes('dumpsys battery'))return 'level: 1\nscale: 2'
       return ''
     }}
-    """)
+    """ + open("../tests/display_mock.js").read())
     page.goto("http://127.0.0.1:"+str(server.server_port))
     page.wait_for_function("document.querySelector('header select').value==='adbA'")
     def click(name):
@@ -60,13 +60,14 @@ with sync_playwright() as pw:
     click("Buka desktop")
     desk = page.locator('dialog.fh')
     desk.locator(".fhShort").get_by_text("TikTok").click()
-    page.wait_for_function("tiles.length===1")
+    page.wait_for_function("forgeJobs.length===1")
+    initial=desk.locator(".fw").bounding_box()["height"]
     click("Kontrol cepat")
     desk.locator(".fhQuick select").nth(2).select_option("55")
     page.keyboard.press("Escape")
     click("Susun jendela")
-    page.wait_for_function("tiles.length>=2")
-    checks['manual tiling retains Mini'] = page.evaluate("tiles.at(-1).size===55")
+    page.wait_for_function("h=>document.querySelector('.fw').offsetHeight<h",arg=initial)
+    checks['manual tiling retains Mini'] = desk.locator(".fw").bounding_box()["height"]<initial
     page.keyboard.press("Control+k")
     box = desk.locator('.fhInput input')
     box.fill("tiktok")
@@ -78,14 +79,14 @@ with sync_playwright() as pw:
     checks['clear stale search'] = box.input_value()==""
     box.fill("")
     box.press('Enter')
-    checks['no launch on empty Enter'] = page.evaluate("jobs.length===1")
+    checks['no launch on empty Enter'] = page.evaluate("forgeJobs.length===1")
     if desk.locator(".fhDrawer").count():
         page.keyboard.press("Escape")
     click("Susun jendela")
-    count = page.evaluate("tiles.length")
+
     click("Kembali ke Forge")
     page.wait_for_timeout(520)
-    checks['no tile after closing desktop'] = page.evaluate("tiles.length") == count
+    checks['no tile after closing desktop'] = page.evaluate("inputs.includes('stop')")
     click("Buka desktop")
     scan('', '')
     scan('B device model:Phone_B','adbB')

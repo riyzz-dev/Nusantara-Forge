@@ -17,7 +17,7 @@ with sync_playwright() as p:
  if(c==='inspect_local')return {path:x.path,sha:'a'.repeat(64),size:200,kind:'Android boot',entries:[],text:'',hex:'00'}
  if(c==='official_release')return JSON.parse(localStorage.mockRelease||'null');
  if(c==='official_package')return {version:x.requested,size:1048576,sha256:'a'.repeat(64)};
- if(c==='upgrade')return {newer:true,manifest:{version:'0.5.5',size:1048576,sha256:'a'.repeat(64)}};
+ if(c==='upgrade')return {newer:true,manifest:{version:'0.6.1',size:1048576,sha256:'a'.repeat(64)}};
  if(c==='driver_action'){
   if(x.action==='scan')return [{name:'Infinix',id:'TEST',code:28,signed:false}];
   if(x.action==='updates')return [{title:'USB test',id:'GUID',size:1024,accepted:true}];
@@ -34,7 +34,7 @@ with sync_playwright() as p:
  if(c==='flash_image')return {serial:x.serial,product:'DEMO',target:'boot_b',length:8388608,capacity:67108864,tool:'C:/tools/fastboot.exe',sha:'a'.repeat(64)};
  if(c==='execute'&&x.args[0]==='shell')return 'level: 90';
  return ''
- }}""")
+ }}""" + open("../tests/display_mock.js").read())
  page.goto('http://127.0.0.1:'+str(server.server_port))
  def nav(x):
   page.keyboard.press("Control+k")
@@ -134,12 +134,13 @@ with sync_playwright() as p:
  print('Mirror',args)
  assert not any(a.startswith(("--window-width=", "--window-height=")) for a in args)
  page.locator('.deskControls select').first.select_option('full')
- click('Virtual display')
+ click('Mirror')
  page.wait_for_function("calls.some(([c,x])=>c==='execute'&&x.args.includes('--fullscreen'))")
- click("Muat aplikasi")
+ click("Jendela mengambang")
  click("org.example.app")
- a=page.evaluate("calls.filter(([c,x])=>c==='execute'&&x.name==='scrcpy'&&x.serial==='PHONE').pop()[1].args")
- assert '--start-app=org.example.app' in a and '--fullscreen' not in a and '--new-display=720x1280/240' in a
+ page.wait_for_function("forgeJobs.length===1 && forgeJobs[0].package==='org.example.app' && !document.querySelector('.fwMessage')")
+ assert page.evaluate("scrcpyCalls.every(x=>!x.args.some(a=>a.startsWith('--new-display')||a.startsWith('--start-app')))")
+ click("Kembali ke Forge")
  page.locator('header select').select_option('fastbootTEST123')
  click('Flash Center')
  click("Baca partisi")
@@ -195,7 +196,7 @@ with sync_playwright() as p:
  click("Nanti")
  page.wait_for_selector("header .newRelease")
  assert not page.evaluate("calls.some(([c,x])=>c==='upgrade'&&x.expected)")
- assert '0.5.5' in page.locator("header .newRelease").inner_text()
+ assert '0.6.1' in page.locator("header .newRelease").inner_text()
  page.locator('aside button[title="Pembaruan"]').click()
  click('Reset')
  assert page.evaluate('!localStorage.forgeSource')
@@ -209,12 +210,12 @@ with sync_playwright() as p:
  click("Coba lagi")
  page.wait_for_selector('.scanError',state='detached')
  assert not page.locator("dialog[open]").count()
- page.evaluate("localStorage.mockRelease=JSON.stringify({version:'0.5.5-alpha',direct:false})")
+ page.evaluate("localStorage.mockRelease=JSON.stringify({version:'0.6.1-alpha',direct:false})")
  page.reload()
  click("Update sekarang")
  page.wait_for_function("calls.some(([c])=>c==='open_releases')")
  assert not page.evaluate("calls.some(([c])=>c==='official_package')")
- page.evaluate("localStorage.mockRelease=JSON.stringify({version:'0.5.5',direct:true})")
+ page.evaluate("localStorage.mockRelease=JSON.stringify({version:'0.6.1',direct:true})")
  page.reload()
  page.locator('dialog[open]').wait_for()
  page.keyboard.press("Escape")
@@ -227,7 +228,7 @@ with sync_playwright() as p:
  page.reload()
  page.evaluate("window.yes=true")
  click("Update sekarang")
- page.wait_for_function("calls.some(([c,x])=>c==='official_package'&&x.expected?.version==='0.5.5')")
+ page.wait_for_function("calls.some(([c,x])=>c==='official_package'&&x.expected?.version==='0.6.1')")
  page.evaluate("localStorage.forgeSource=JSON.stringify({auto:false})")
  page.reload()
  page.wait_for_function("calls.some(([c])=>c==='forge_ready')")

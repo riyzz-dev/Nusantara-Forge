@@ -1,3 +1,10 @@
+import {
+  bound,
+  arrange,
+  virtualScreen,
+  touch,
+  catalog,
+} from "../src/forgeLayout.ts";
 import { strict as assert } from "node:assert";
 import {
   capabilities,
@@ -6,9 +13,7 @@ import {
   packages,
   readSettings,
   virtualSize,
-  floatingSize,
   appName,
-  appLabels,
   batteryPercent,
 } from "../src/desktopOptions.ts";
 
@@ -21,15 +26,15 @@ const modern = capabilities(
 );
 const app = { pkg: "com.android.settings", virtual: true };
 assert.equal(modern.version, "4.0");
-assert.equal(old.virtual, false);
+assert.throws(() => command(defaults, modern, app, false));
 assert.throws(() => command(defaults, old, app, false));
 assert.throws(() =>
   command(defaults, modern, { ...app, pkg: "--fullscreen" }, false),
 );
-assert.equal(virtualSize({ ...defaults, ratio: "classic" }), "1280x960");
+assert.equal(virtualSize({ ...defaults, ratio: "classic" }), "960x720");
 assert.equal(
   virtualSize({ ...defaults, ratio: "portrait", resolution: "1920x1080" }),
-  "1080x1920",
+  "720x1280",
 );
 const profile = {
   ...defaults,
@@ -44,15 +49,6 @@ const profile = {
   awake: true,
 };
 for (const caps of [fixed, modern]) {
-  const args = command(profile, caps, app, true);
-  assert.ok(args.includes("--always-on-top") && !args.includes("--fullscreen"));
-  assert.ok(
-    args.includes("--no-audio") && args.includes("--new-display=720x1280/240"),
-  );
-  assert.ok(args.includes("--start-app=com.android.settings"));
-  assert.equal(args.includes("--flex-display"), caps.flex);
-  assert.equal(args.includes("--video-bit-rate=4M"), caps.bitrate);
-  assert.ok(!args.some((x) => /^--window-(width|height)/.test(x)));
   const mirror = command(profile, caps, { virtual: false }, false);
   assert.ok(
     mirror.includes("--fullscreen") && !mirror.includes("--always-on-top"),
@@ -63,7 +59,7 @@ for (const caps of [fixed, modern]) {
   assert.ok(!mirror.some((x) => /^--window-(width|height)/.test(x)));
 }
 const locked = { ...profile, viewOnly: true };
-const limited = command(locked, modern, { virtual: true }, false);
+const limited = command(locked, modern, { virtual: false }, false);
 assert.ok(limited.includes("--no-control"));
 assert.ok(
   !limited.some((x) =>
@@ -103,100 +99,46 @@ console.log(
   "PASS native fitting, virtual sizes, scrcpy feature gates, app validation, view-only, audio and settings",
 );
 
-const desktop = capabilities(
-  "scrcpy 4.1 --vd-desktop-mode --no-vd-system-decorations --fullscreen --no-audio --new-display --start-app --flex-display",
-);
+assert.equal(appName("com.zhiliaoapp.musically"), "TikTok");
 for (const area of [
-  { width: 800, height: 500 },
-  { width: 1366, height: 728 },
-  { width: 1920, height: 1040 },
+  { w: 780, h: 413 },
+  { w: 1346, h: 601 },
+  { w: 1900, h: 920 },
 ]) {
-  for (const appLayout of ["portrait", "landscape"]) {
-    const settings = {
+  for (const appLayout of ["portrait", "landscape", "inherit"]) {
+    const { screen, dpi } = virtualScreen({
       ...defaults,
-      fit: "full",
       appLayout,
-      androidDesktop: true,
-    };
-    let previous = 0;
-    for (const appSize of ["55", "70", "85"]) {
-      const opts = { ...settings, appSize };
-      const size = floatingSize(opts, area);
-      assert.ok(
-        size.width <= area.width - 48 &&
-          size.height <= area.height - 84 &&
-          size.height > previous,
-      );
-      previous = size.height;
-      const args = command(opts, desktop, app, false, area);
-      assert.ok(args.includes("--window-height=" + size.height));
-      assert.ok(
-        args.includes("--always-on-top") &&
-          args.includes("--no-vd-system-decorations"),
-      );
-      assert.ok(
-        args.includes(
-          "--new-display=" +
-            (appLayout === "portrait" ? "720x1280" : "1280x720") +
-            "/240",
-        ),
-      );
-      assert.ok(
-        !args.some((v) =>
-          /^--(flex-display|fullscreen|vd-desktop-mode|window-width)/.test(v),
-        ),
-      );
-      const small = command(
-        { ...opts, appPin: false, appDpi: "200" },
-        fixed,
-        app,
-        false,
+      appDpi: "200",
+    });
+    assert.equal(dpi, appLayout === "inherit" ? 240 : 200);
+    for (let n = 1; n <= 6; n++) {
+      const frames = arrange(
+        Array.from({ length: n }, () => ({ screen, min: false })),
         area,
+        70,
       );
-      assert.ok(small.includes("--window-height=" + size.height));
-      assert.ok(
-        !small.includes("--always-on-top") &&
-          !small.includes("--no-vd-system-decorations"),
-      );
-      assert.ok(small.some((v) => v.endsWith("/200")));
+      for (const { box } of frames) {
+        assert.deepEqual(bound(box, area), box);
+        assert.ok(box.w >= 148 && box.h >= 112);
+      }
     }
   }
 }
-assert.equal(appName("com.zhiliaoapp.musically"), "TikTok");
-assert.ok(
-  command(
-    { ...defaults, androidDesktop: true },
-    desktop,
-    { virtual: true },
-    false,
-  ).includes("--vd-desktop-mode"),
+const rect = { width: 500, height: 500, left: 40, top: 60 },
+  phone = { w: 720, h: 1280 };
+assert.deepEqual(touch(290, 310, rect, phone), [360, 640]);
+assert.equal(touch(41, 61, rect, phone), undefined);
+const names = catalog(
+  '{"id":"a.b","label":"Setelan","icon":"iVBORw0KGgoA"}\n{"id":"x.y","label":"Other"}',
+  ["a.b"],
 );
-assert.ok(
-  !command(
-    { ...defaults, androidDesktop: true },
-    modern,
-    { virtual: true },
-    false,
-  ).includes("--vd-desktop-mode"),
-);
+assert.equal(names.names.get("a.b"), "Setelan");
+assert.equal(names.names.size, 1);
+assert.ok(names.icons.get("a.b").startsWith("data:image/png;"));
 console.log(
-  "PASS compact sizing, independent DPI, app windows and native desktop capability",
+  "PASS display tiling, independent DPI, letterboxing, icons, package filtering",
 );
-
-const labels = appLabels(
-  "List of apps:\r\n * Setelan                  com.android.settings\r\n - A long app name that exceeds thirty characters\n                                 org.example.app\n - Unexpected org.not.installed",
-  ["com.android.settings", "org.example.app"],
-);
-assert.equal(labels.size, 2);
-assert.equal(
-  labels.get("org.example.app"),
-  "A long app name that exceeds thirty characters",
-);
-assert.equal(labels.get("com.android.settings"), "Setelan");
-assert.ok(capabilities("--list-apps --fullscreen --no-audio").listApps);
-assert.equal(old.listApps, false);
-console.log("PASS launcher labels and installed package filtering");
-
 assert.equal(batteryPercent("level: 1\r\nscale: 2"), "50");
 assert.equal(batteryPercent("level: 0"), "0");
 assert.equal(batteryPercent("level: 50\nscale: 0"), "");

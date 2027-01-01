@@ -17,8 +17,6 @@ export const defaults = {
   appLayout: "portrait",
   appSize: "70",
   appDpi: "240",
-  appPin: true,
-  androidDesktop: false,
   resolution: "",
   fps: "30",
   bitrate: "",
@@ -27,7 +25,6 @@ export const defaults = {
   sound: true,
   top: false,
   pad: false,
-  flex: true,
   viewOnly: false,
   awake: false,
 };
@@ -35,12 +32,6 @@ export type Options = typeof defaults;
 export type Caps = {
   version: string;
   known: boolean;
-  listApps: boolean;
-  virtual: boolean;
-  desktop: boolean;
-  bare: boolean;
-  apps: boolean;
-  flex: boolean;
   bitrate: boolean;
   pad: boolean;
   awake: boolean;
@@ -54,12 +45,6 @@ export function capabilities(help: string): Caps {
   return {
     version: help.match(/\bscrcpy\s+v?(\d+(?:\.\d+){1,3})/i)?.[1] || "",
     known,
-    listApps: supports("list-apps"),
-    bare: supports("no-vd-system-decorations"),
-    desktop: supports("vd-desktop-mode"),
-    virtual: !known || supports("new-display"),
-    apps: !known || supports("start-app"),
-    flex: supports("flex-display"),
     bitrate: supports("video-bit-rate"),
     pad: !known || supports("gamepad"),
     awake: !known || supports("stay-awake"),
@@ -84,16 +69,7 @@ export function readSettings(): Options {
     })) {
       if (allowed.includes(data[key])) Object.assign(out, { [key]: data[key] });
     }
-    for (const key of [
-      "sound",
-      "top",
-      "pad",
-      "flex",
-      "viewOnly",
-      "awake",
-      "appPin",
-      "androidDesktop",
-    ]) {
+    for (const key of ["sound", "top", "pad", "viewOnly", "awake"]) {
       if (typeof data[key] === "boolean")
         Object.assign(out, { [key]: data[key] });
     }
@@ -103,69 +79,19 @@ export function readSettings(): Options {
   return out;
 }
 export function virtualSize(o: Options) {
-  const [w, h] = (o.resolution || "1280x720").split("x").map(Number);
+  const [w, h] = [1280, 720];
   if (o.ratio === "portrait") return h + "x" + w;
-  if (o.ratio === "classic") return w + "x" + (w * 3) / 4;
+  if (o.ratio === "classic") return "960x720";
   return w + "x" + h;
 }
-// A floating app has its own Android canvas. Windows scaling must never shrink
-// the Android layout itself: that would enlarge text each time the frame shrinks.
-export type WorkArea = { width: number; height: number };
-export function floatingSize(o: Options, area: WorkArea) {
-  const wide = o.appLayout === "landscape";
-  const [vw, vh] = wide ? [1280, 720] : [720, 1280];
-  const width = Math.max(1, area.width - 48);
-  const height = Math.max(1, area.height - 84);
-  const factor = Number(o.appSize) / 100;
-  const scale = Math.min(width / vw, height / vh, 1) * factor;
-  const h = Math.max(1, Math.floor(vh * scale));
-  return {
-    display: vw + "x" + vh + "/" + o.appDpi,
-    height: h,
-    width: Math.floor((h * vw) / vh),
-  };
-}
-export function command(
-  o: Options,
-  c: Caps,
-  target: Target,
-  mute: boolean,
-  area: WorkArea = { width: 1280, height: 720 },
-) {
+export function command(o: Options, c: Caps, target: Target, mute: boolean) {
   const { virtual, pkg } = target;
   const args: string[] = [];
-  if (pkg && (!packageId.test(pkg) || !virtual || !c.apps || o.viewOnly))
-    throw Error("Invalid application");
-  if (virtual && !c.virtual) throw Error("scrcpy --new-display");
-  const full = o.fit === "full" && !pkg;
-  const floating = !!pkg && o.appLayout !== "inherit";
-  const flex =
-    !floating && virtual && c.flex && o.flex && !o.viewOnly && !target.record;
-  args.push(
-    "--window-title=Forge · " +
-      (pkg ||
-        (target.record ? "Record" : virtual ? "Android Desktop" : "Mirror")),
-  );
-  if (full) args.push("--fullscreen");
-  else if (floating ? o.appPin : o.top) args.push("--always-on-top");
-  if (virtual) {
-    if (floating) {
-      const size = floatingSize(o, area);
-      if (c.bare) args.push("--no-vd-system-decorations");
-      // Setting just one dimension lets scrcpy preserve the video aspect ratio.
-      args.push(
-        "--new-display=" + size.display,
-        "--window-height=" + size.height,
-      );
-    } else {
-      const dpi = o.density || (o.ratio === "portrait" ? "240" : "160");
-      args.push("--new-display=" + virtualSize(o) + "/" + dpi);
-      if (flex) args.push("--flex-display");
-      if (!pkg && c.desktop && o.androidDesktop) args.push("--vd-desktop-mode");
-    }
-    if (pkg) args.push("--start-app=" + pkg);
-  } else if (o.resolution)
-    args.push("--max-size=" + o.resolution.split("x")[0]);
+  if (virtual || pkg) throw Error("Forge Display handles virtual screens");
+  args.push("--window-title=Forge · " + (target.record ? "Record" : "Mirror"));
+  if (o.fit === "full") args.push("--fullscreen");
+  else if (o.top) args.push("--always-on-top");
+  if (o.resolution) args.push("--max-size=" + o.resolution.split("x")[0]);
   if (o.fps) args.push("--max-fps=" + o.fps);
   if (o.bitrate && c.bitrate) args.push("--video-bit-rate=" + o.bitrate + "M");
   if (!o.sound || mute) args.push("--no-audio");
@@ -208,24 +134,4 @@ export function appName(pkg: string) {
     default:
       return "";
   }
-}
-
-// scrcpy prints long labels on their own line. Never derive a launch target
-// from the label list; intersect with the device's launcher package IDs.
-export function appLabels(raw: string, launchers: string[]) {
-  const allowed = new Set(launchers),
-    names = new Map<string, string>();
-  for (const row of raw
-    .replace(/\r/g, "")
-    .replace(/\n {8,}/g, " ")
-    .split("\n")) {
-    const m = row.match(/^\s*[-*]\s+(.+?)\s+([\w.]+)\s*$/);
-    if (!m || !allowed.has(m[2])) continue;
-    const title = m[1]
-      .replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, "")
-      .trim()
-      .slice(0, 80);
-    if (title) names.set(m[2], title);
-  }
-  return names;
 }

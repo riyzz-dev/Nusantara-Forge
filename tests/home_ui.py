@@ -1,4 +1,4 @@
-"""Exercise Android Desktop using simulated scrcpy processes and a simulated device."""
+"""Exercise Android Desktop without scrcpy and a simulated device."""
 import http.server
 import os
 import threading
@@ -21,29 +21,24 @@ with sync_playwright() as p:
     window.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async(c,x)=>{
       if(c==='desktop_tile'){tiles.push(x);return null}; if(c==='desktop_window'){controls.push(x);return null}
       if(c==='official_release')return null
-      if(c==='locate')return 'C:/tools/'+x.name+'.exe'
+      if(c==='locate' && x.name==='scrcpy')return ''; if(c==='locate')return 'C:/tools/'+x.name+'.exe'
       if(c==='plugin:dialog|save')return window.destination||null
       if(c==='execute'){
         const a=x.args.join(" ")
-        if(x.name==='scrcpy'){
-          if(a==='--list-apps')return 'List of apps:\n * Setelan               com.android.settings\n - TikTok                com.zhiliaoapp.musically\n - Coba Chat             org.example.chat'
-          if(a==='--help')return localStorage.legacy?'scrcpy 2.3 --no-audio --fullscreen':'scrcpy 4.0 --fullscreen --no-audio --new-display --start-app --flex-display --video-bit-rate --gamepad --stay-awake --list-apps'
-          return new Promise((ok,bad)=>jobs.push({...x,ok,bad}))
-        }
         adb.push(a);if(a==='shell dumpsys battery')return 'level: 81'
         if(a==='devices -l')return 'PHONE device model:Infinix_X6882'
         if(a.includes('query-activities'))return 'org.example.chat/.Start\norg.example.chat/.Settings\ncom.android.settings/com.android.settings.Launcher\ncom.zhiliaoapp.musically/.Main'
       }
       return ''
     }}
-    """)
+    """ + open("../tests/display_mock.js").read())
     page.goto("http://127.0.0.1:"+str(server.server_port))
     def click(name):
         page.get_by_role("button",name=name,exact=True).first.click()
     def visit():
         click("Android Desktop")
         page.locator(".deskMain").last.wait_for()
-        page.wait_for_function("document.querySelector('.deskDevice').innerText.includes('scrcpy ') && document.querySelector('header select').value==='adbPHONE'")
+        page.wait_for_function("document.querySelector('.deskDevice').innerText.includes('Mirror') && document.querySelector('header select').value==='adbPHONE'")
     def shot(name):
         if os.getenv("PREVIEW"):
             page.wait_for_timeout(350)
@@ -65,29 +60,50 @@ with sync_playwright() as p:
     assert page.evaluate('JSON.parse(localStorage.deskPins)[0]')=='com.zhiliaoapp.musically'
     box.press('Enter')
     desk.locator(".fhDrawer").wait_for(state="detached")
-    page.wait_for_function("jobs.length===1&&tiles.length===1")
-    assert page.evaluate("jobs[0].args.includes('--start-app=com.zhiliaoapp.musically')&&tiles[0].size===70")
+    desk.locator('.fwMessage').wait_for(state="detached")
+    assert page.evaluate("forgeJobs[0].package==='com.zhiliaoapp.musically'&&forgeJobs[0].w===720 && !scrcpyCalls.length")
+    assert desk.locator(".fhShort .fhReal img").count()==3
+    desk.locator(".fw canvas").click()
+    page.keyboard.press("a")
+    page.wait_for_function("inputs.some(x=>x.startsWith('tap ')) && inputs.includes('text a')")
+    for selector in ['.fwHead','.fwHandle']:
+        el=desk.locator(selector)
+        r=el.bounding_box()
+        before=desk.locator('.fw').bounding_box()
+        x,y=r['x']+12,r['y']+10
+        page.mouse.move(x,y)
+        page.mouse.down()
+        page.mouse.move(x+30,y+15,steps=4)
+        page.mouse.up()
+        after=desk.locator('.fw').bounding_box()
+        key='x' if selector=='.fwHead' else 'width'
+        assert after[key]>before[key],(selector,before,after)
+    click("Maksimalkan")
+    assert desk.locator(".fw").bounding_box()["width"]==780
+    click("Pulihkan")
     desk.locator('.fhShort').get_by_text('Setelan').click()
-    page.wait_for_function("tiles.length===3")
-    assert page.evaluate("tiles.slice(-2).every((a,i)=>a.count===2&&a.index===i)&&jobs[1].args.includes('--no-audio')")
+    page.wait_for_function("forgeJobs.length===2 && !document.querySelector('.fwMessage')")
+    r1,r2=[el.bounding_box() for el in desk.locator('.fw').all()]
+    assert r1['x']+r1['width']<=r2['x']
     click("Kontrol cepat")
-    assert page.evaluate("controls.filter(x=>x.action==='park').length===2")
+    assert desk.locator(".fwStage").evaluate("e=>e.inert")
     desk.locator('.fhQuick select').last.select_option('200')
     shot("tray")
     click("Kecilkan volume")
     assert page.evaluate("adb.includes('shell input keyevent KEYCODE_VOLUME_DOWN')")
     page.keyboard.press('Escape')
-    page.wait_for_function("controls.filter(x=>x.action==='reveal').length===2")
     click("Tampilkan desktop")
+    page.wait_for_function("inputs.filter(x=>x==='pause').length>=2")
     click("Fokus TikTok")
-    assert page.evaluate("controls.at(-1).action==='focus' && controls.at(-1).label==='com.zhiliaoapp.musically'")
+    page.wait_for_function("inputs.includes('resume')")
+    assert desk.locator(".fw:visible").count()==1
     click("Susun jendela")
-    page.wait_for_function("tiles.length===5&&tiles.at(-1).size===70")
+    assert desk.locator(".fw:visible").count()==2
     click("Jendela terbuka")
     assert desk.locator('.fhTask').count()==2
     page.keyboard.press("Escape")
     for i in range(4):
-        click("Semua aplikasi")
+        desk.get_by_role("button",name="Semua aplikasi",exact=True).click()
         box.fill("TikTok")
         page.keyboard.press("Escape")
         desk.locator(".fhDrawer").wait_for(state="detached")
@@ -98,6 +114,7 @@ with sync_playwright() as p:
         assert desk.is_visible()
     click("Kembali ke Forge")
     assert not desk.count()
+    page.wait_for_function("inputs.filter(x=>x==='stop').length===2 && !scrcpyCalls.length")
     assert page.locator('select[aria-label="Teks & ikon"]').input_value()=="200"
     assert not errors,errors
     print("PASS desktop apps, shortcuts, tile, focus, park, quick settings, media and return")

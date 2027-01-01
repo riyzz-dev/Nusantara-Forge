@@ -1,3 +1,4 @@
+import { fitBox, virtualScreen } from "./forgeLayout";
 import React, { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
@@ -21,7 +22,6 @@ import { type T } from "./Tools";
 import {
   defaults,
   appName,
-  floatingSize,
   capabilities,
   command,
   readSettings,
@@ -177,8 +177,8 @@ function AppWindows({
       {controls}
       <p>
         {t(
-          "Muat aplikasi, lalu klik satu paket. Tarik bilah atas untuk memindahkan jendela Windows. Buka ulang aplikasinya setelah mengubah ukuran isi.",
-          "Load apps and choose a package. Drag the title bar to move the Windows window. Reopen the app to apply a new content scale.",
+          "Pilih aplikasi untuk membukanya di desktop Forge. Seret judul jendela untuk memindahkan, atau sudut kanan bawah untuk mengubah ukuran.",
+          "Choose an app to open it in Forge. Drag its title to move the window or its lower right corner to resize.",
         )}
       </p>
       {error && (
@@ -268,12 +268,7 @@ function SessionTools({ s, t }: { s: Session; t: T }) {
     try {
       await invoke("desktop_window", {
         serial: s.serial,
-        label:
-          s.label === "Virtual display"
-            ? "Android Desktop"
-            : s.label === "MP4"
-              ? "Record"
-              : s.label,
+        label: s.label === "MP4" ? "Record" : s.label,
         action,
       });
     } catch (e) {
@@ -313,8 +308,8 @@ function SessionTools({ s, t }: { s: Session; t: T }) {
 }
 function area() {
   return {
-    width: window.screen.availWidth || window.innerWidth,
-    height: window.screen.availHeight || window.innerHeight,
+    width: window.innerWidth,
+    height: window.innerHeight,
   };
 }
 export function useDesktop({
@@ -327,15 +322,14 @@ export function useDesktop({
   shot,
   tool,
 }: Props) {
+  const [initial, begin] = useState("");
   const [homeSerial, showHome] = useState("");
   const home = !!serial && serial === homeSerial;
   useEffect(() => {
-    if (!active || !tool || !home) showHome("");
-  }, [active, tool, home]);
+    if (!active || !home) showHome("");
+  }, [active, home]);
   const [o, set] = useState(readSettings),
     [caps, detect] = useState(() => capabilities("")),
-    [probing, check] = useState(false),
-    [probe, retry] = useState(0),
     [probed, cache] = useState(""),
     [running, sessions] = useState<Session[]>([]),
     [failure, fail] = useState<{ serial: string; error: string }>(),
@@ -344,31 +338,10 @@ export function useDesktop({
   const current = useRef({ serial, active });
   current.current = { serial, active };
   useEffect(() => {
-    if (!active || !tool || probed === tool) return;
-    let live = true;
-    check(true);
-    exec("scrcpy", "", ["--help"])
-      .then((help) => {
-        if (live) detect(capabilities(help));
-      })
-      .catch(() => {
-        if (live) detect(capabilities(""));
-      })
-      .finally(() => {
-        if (live) {
-          cache(tool);
-          check(false);
-        }
-      });
-    return () => {
-      live = false;
-    };
-  }, [active, tool, probe, probed]);
-  useEffect(() => {
-    if (!tool) {
+    // Probe scrcpy only on a mirror request.
+    if (!tool || probed !== tool) {
       detect(capabilities(""));
       cache("");
-      check(false);
     }
   }, [tool]);
   function change(patch: Partial<Options>) {
@@ -389,13 +362,21 @@ export function useDesktop({
   const busy = (name: string) => running.some((s) => s.id === key(name));
   const displayName = model && model !== serial ? model : "Android";
   const unavailable = !serial || !tool;
-  const permitted = caps.virtual && caps.apps && !o.viewOnly;
+  const permitted = !o.viewOnly;
   function report(text: string, error = false) {
     if (error) fail({ serial, error: text });
     else say({ serial, text });
     if (current.current.serial === serial && !current.current.active) msg(text);
   }
   async function launch(target: Target) {
+    if (target.virtual) {
+      if (serial && permitted) {
+        begin(target.pkg || "drawer");
+        fail(undefined);
+        showHome(serial);
+      }
+      return;
+    }
     if (!tool) {
       go(6);
       msg(
@@ -415,10 +396,8 @@ export function useDesktop({
       );
       return;
     }
-    const { virtual, pkg, record } = target;
-    if (pkg && !permitted) return;
-    const label =
-        pkg || (record ? "MP4" : virtual ? "Virtual display" : "Mirror"),
+    const { record } = target;
+    const label = record ? "MP4" : "Mirror",
       id = key(label);
     if (open.current.has(id)) {
       report(t("Sesi ini masih berjalan.", "This session is already running."));
@@ -462,7 +441,15 @@ export function useDesktop({
       );
       entry.sound = o.sound && !mute;
       sessions([...open.current.values()]);
-      const args = command(o, caps, target, mute, area());
+      let features = caps;
+      if (probed !== tool) {
+        const help = await exec("scrcpy", "", ["--help"]).catch(() => "");
+        features = capabilities(help);
+        detect(features);
+        cache(tool);
+      }
+      if (serial !== current.current.serial) return;
+      const args = command(o, features, target, mute);
       if (dest) args.push("--record=" + dest);
       if (!current.current.active)
         msg(
@@ -492,12 +479,6 @@ export function useDesktop({
     pad: "Gamepad",
     viewOnly: t("Hanya lihat", "View only"),
     awake: t("Tetap menyala saat dicas", "Stay awake while charging"),
-    flex: t("Ikuti ukuran jendela", "Resize with window"),
-    appPin: t("Mengambang di atas", "Float on top"),
-    androidDesktop: t(
-      "Jendela di desktop Android",
-      "Windows within Android desktop",
-    ),
   };
   const toggle = (k: keyof typeof labels, disabled = false) => (
     <button
@@ -545,7 +526,14 @@ export function useDesktop({
       window.removeEventListener("focus", sync);
     };
   }, [active]);
-  const float = floatingSize(o, work);
+  const b = fitBox(
+    virtualScreen(o).screen,
+    { w: work.width - 20, h: work.height - 127 },
+    0,
+    1,
+    Number(o.appSize),
+  );
+  const float = { width: b.w, height: b.h };
   const inherit = o.appLayout === "inherit";
   const floatPanel = (
     <div className="floatOptions">
@@ -591,7 +579,7 @@ export function useDesktop({
         )}
         {choose(
           "appSize",
-          t("Jendela Windows", "Windows size"),
+          t("Jendela Forge", "Window size"),
           ["55", "70", "85"],
           (x) =>
             x === "55"
@@ -617,7 +605,6 @@ export function useDesktop({
           inherit,
         )}
         <div className="floatMeta">
-          {!inherit && toggle("appPin")}
           <small>
             {inherit
               ? t(
@@ -640,8 +627,9 @@ export function useDesktop({
       <button
         className="deskOpen"
         aria-label={t("Buka desktop", "Open desktop")}
-        disabled={unavailable || probing}
+        disabled={!serial}
         onClick={() => {
+          begin("");
           fail(undefined);
           showHome(serial);
         }}
@@ -655,28 +643,32 @@ export function useDesktop({
                   "Hubungkan HP melalui ADB dulu.",
                   "Connect a phone via ADB first.",
                 )
-              : !tool
-                ? t("Siapkan scrcpy dulu.", "Set up scrcpy first.")
-                : t(
-                    "Aplikasi HP, pintasan dan taskbar",
-                    "Phone apps, shortcuts and taskbar",
-                  )}
+              : t(
+                  "Forge Display · ADB · Android 11+",
+                  "Forge Display · ADB · Android 11+",
+                )}
           </small>
         </span>
         <ArrowUpRight />
       </button>
-      {active && home && !unavailable && (
+      <p className="forgeHelp">
+        {t(
+          "Desktop menjalankan komponen sementara lewat ADB untuk membaca ikon dan membuka aplikasi. Tidak memasang APK. Audio tetap di HP. Kembali ke Forge menutup layar virtual.",
+          "Desktop runs a temporary ADB helper for icons and app windows. No APK installation. Audio stays on your phone. Returning to Forge closes virtual displays.",
+        )}
+      </p>
+      {active && home && (
         <DesktopHome
           key={serial}
           t={t}
           serial={serial}
           model={displayName}
-          caps={caps}
+          initial={initial}
+          mirror={!!tool}
           options={o}
           change={change}
           load={loadLaunchers}
           readPins={getPins}
-          running={visibleSessions}
           launch={launch}
           error={failure?.serial === serial ? failure.error : ""}
           dismiss={() => fail(undefined)}
@@ -691,15 +683,13 @@ export function useDesktop({
           </strong>
           <small>
             {!tool
-              ? t("scrcpy belum tersedia", "scrcpy missing")
-              : probing
-                ? t("Memeriksa scrcpy…", "Checking scrcpy…")
-                : "scrcpy " + caps.version}
+              ? t("Mirror perlu scrcpy", "Mirror needs scrcpy")
+              : "Mirror · scrcpy " + caps.version}
           </small>
         </div>
         {!tool && (
           <button onClick={() => go(6)}>
-            {t("Siapkan scrcpy", "Set up scrcpy")} ↗
+            {t("Siapkan scrcpy untuk Mirror", "Set up scrcpy for Mirror")} ↗
           </button>
         )}
         <div className="deskGrid">
@@ -720,21 +710,17 @@ export function useDesktop({
           </button>
           <button
             className="deskMain"
-            aria-label="Virtual display"
-            disabled={
-              unavailable || probing || !caps.virtual || busy("Virtual display")
-            }
-            onClick={() => launch({ virtual: true })}
+            aria-label={t("Semua aplikasi", "All apps")}
+            disabled={!serial}
+            onClick={() => {
+              begin("drawer");
+              showHome(serial);
+            }}
           >
             <Monitor />
             <span>
-              <strong>Virtual display</strong>
-              <small>
-                {preview} ·{" "}
-                {caps.flex && o.flex && !o.viewOnly
-                  ? t("Fleksibel", "Flexible")
-                  : t("Tetap", "Fixed")}
-              </small>
+              <strong>{t("Semua aplikasi", "All apps")}</strong>
+              <small>Forge Display</small>
             </span>
             <ArrowUpRight />
           </button>
@@ -840,35 +826,11 @@ export function useDesktop({
           </button>
         </div>
       )}
-      {tool && !probing && (!caps.virtual || !caps.apps || !caps.known) && (
-        <p className="deskWarn">
-          {caps.known
-            ? t(
-                "Versi scrcpy ini belum mendukung semua jendela virtual.",
-                "Installed scrcpy lacks some virtual display features.",
-              )
-            : t(
-                "Dukungan fitur belum terkonfirmasi. Coba Mirror dulu.",
-                "Feature support unknown. Try Mirror first.",
-              )}{" "}
-          <button
-            onClick={() => {
-              cache("");
-              retry((x) => x + 1);
-            }}
-          >
-            {t("Cek ulang", "Recheck")}
-          </button>
-          <button onClick={() => go(6)}>
-            {t("Ganti folder", "Change folder")}
-          </button>
-        </p>
-      )}
       {o.viewOnly && (
         <p>
           {t(
-            "Hanya lihat aktif. Nonaktifkan untuk kontrol, jendela aplikasi dan ukuran fleksibel.",
-            "View only is enabled. Turn it off for control, app windows and flexible resizing.",
+            "Hanya lihat aktif. Nonaktifkan untuk kontrol dan jendela aplikasi.",
+            "View only is enabled. Turn it off for control and app windows.",
           )}
         </p>
       )}
@@ -877,7 +839,7 @@ export function useDesktop({
         controls={floatPanel}
         serial={serial}
         t={t}
-        disabled={unavailable || !permitted || probing}
+        disabled={!serial || !permitted}
         busy={busy}
         launch={(pkg) => launch({ virtual: true, pkg })}
       />
@@ -885,7 +847,7 @@ export function useDesktop({
         <div className="row wrap">
           <SlidersHorizontal />
           <h3 className="fill">
-            {t("Tampilan & kualitas", "Display & quality")}
+            {t("Mirror · Tampilan & kualitas", "Mirror · Display & quality")}
           </h3>
           <button
             onClick={() =>
@@ -895,7 +857,6 @@ export function useDesktop({
                 fps: "30",
                 bitrate: caps.bitrate ? "4" : "",
                 sound: false,
-                flex: false,
               })
             }
           >
@@ -945,14 +906,6 @@ export function useDesktop({
               "Virtual display, DPI & controls",
             )}
           </summary>
-          {caps.desktop && (
-            <p>
-              {t(
-                "Jendela di desktop Android berlaku saat membuka Virtual display. Hasilnya tergantung dukungan ROM. Untuk membuka aplikasi langsung di Windows, gunakan Jendela mengambang.",
-                "Windows within Android desktop applies to Virtual display on compatible ROMs. Use Floating windows to open an app directly in Windows.",
-              )}
-            </p>
-          )}
           <div className="deskVirtual">
             <div className="deskShape">
               <span
@@ -975,26 +928,13 @@ export function useDesktop({
             {choose("density", "DPI", densities, (x) => x || "Auto")}
           </div>
           <div className="row wrap">
-            {toggle("flex", !caps.flex || o.viewOnly)}
-            {caps.desktop && toggle("androidDesktop")}
             {toggle("pad", !caps.pad || o.viewOnly)}
             {toggle("awake", !caps.awake || o.viewOnly)}
           </div>
-          <p>
-            {caps.flex
-              ? t(
-                  "Jika diaktifkan, Android mengikuti ukuran jendela virtual. Matikan jika aplikasi sering dimuat ulang.",
-                  "When enabled, Android follows the virtual window. Turn off if an app reloads frequently.",
-                )
-              : t(
-                  "Ukuran fleksibel membutuhkan scrcpy dengan --flex-display. Pakai ukuran tetap jika layar virtual didukung.",
-                  "Dynamic resizing needs scrcpy with --flex-display. Fixed sizes still work on supported virtual displays.",
-                )}
-          </p>
           <small>
             {t(
-              "DPI ini untuk layar virtual dan aplikasi dengan pilihan Ikuti Desktop. Angka lebih besar memperbesar teks dan ikon. Gamepad memerlukan dukungan UHID.",
-              "DPI applies to the virtual screen and apps set to Use Desktop. Higher values enlarge text and icons. Gamepad needs UHID support.",
+              "Bentuk dan DPI berlaku untuk aplikasi dengan pilihan Ikuti Desktop. Gamepad dan Tetap menyala hanya untuk Mirror.",
+              "Shape and DPI apply to apps set to Use Desktop. Gamepad and Stay awake only affect Mirror.",
             )}
           </small>
         </details>

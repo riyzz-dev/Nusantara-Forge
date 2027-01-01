@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <radialGradient id="sky" cx=".55" cy=".36" r=".72"><stop stop-color="#165d7d"/><stop offset=".55" stop-color="#0a324b"/><stop offset="1" stop-color="#080f26"/></radialGradient>
+ <linearGradient id="fan" x1=".35" y1=".18" x2=".64" y2=".92"><stop stop-color="#217788"/><stop offset=".38" stop-color="#499cba"/><stop offset=".71" stop-color="#154369"/><stop offset="1" stop-color="#112140"/></linearGradient>
+ <linearGradient id="foam" x2=".08" y2=".65"><stop stop-color="#b7fff0"/><stop offset=".19" stop-color="#4ad8cf"/><stop offset=".53" stop-color="#138da4"/><stop offset="1" stop-color="#152f57"/></linearGradient>
+ <linearGradient id="swell" x1="1" y1=".33" x2=".87" y2=".95"><stop stop-color="#84a6ff"/><stop offset=".35" stop-color="#495db4"/><stop offset="1" stop-color="#191c51"/></linearGradient>
+ <linearGradient id="front" x2=".08" y2=".84"><stop stop-color="#548cec"/><stop offset=".26" stop-color="#234e87"/><stop offset="1" stop-color="#080f25"/></linearGradient>
+ <linearGradient id="shade"><stop stop-color="#050f22" stop-opacity=".7"/><stop offset=".43" stop-color="#071228" stop-opacity="0"/><stop offset="1" stop-color="#060d21" stop-opacity=".26"/></linearGradient>
+</defs>
+<path fill="url(#sky)" d="M0 0H1600V1000H0Z"/>
+<path fill="url(#fan)" d="M0 618C356 790 467 126 890 305S1318 841 1600 476V1000H0Z"/>
+<path fill="url(#foam)" d="M0 620C492 900 533 151 930 358S1258 921 1600 444V1000H0Z"/>
+<path fill="url(#swell)" d="M0 674C670 1004 824 95 1600 484V1000H0Z"/>
+<path fill="url(#front)" d="M0 532C582 1177 1057 170 1600 611V1000H0Z"/>
+<path fill="url(#sky)" d="M0 566C526 1167 1238 313 1600 767V1000H0Z"/>
+<path fill="url(#shade)" d="M0 0H1600V1000H0Z"/>
+</svg>

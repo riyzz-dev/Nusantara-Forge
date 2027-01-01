@@ -461,3 +461,221 @@ dialog.fh {
     max-width: calc(100vw - 350px);
   }
 }
+
+/* Windows are confined to the work area. The launcher and taskbar stay reachable. */
+.fhCurrent {
+  position: absolute;
+  inset: 0;
+  background: #0d2438 url("/arus.svg") center / cover;
+}
+.fhTime div {
+  font-size: clamp(54px, 6.7vw, 94px);
+}
+.fhShort {
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+  top: 65px;
+  height: min(540px, calc(100vh - 144px));
+  --sz: clamp(32px, 6.3vh, 54px);
+}
+.fhShort button {
+  padding: 3px;
+  justify-content: flex-start;
+  padding-top: clamp(4px, 1.2vh, 14px);
+}
+.fhLaunch > span:last-child,
+.fhShort button > span:last-child {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 15px;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+.fhReal {
+  background: none;
+  box-shadow: none;
+}
+.fhReal img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px #03132844);
+}
+.fhBar {
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 60px;
+  background: #071426dc;
+  border-top: 1px solid #c3f2ff32;
+  padding: 0 12px;
+  backdrop-filter: blur(16px);
+}
+.fhBar > div {
+  box-shadow: none;
+  border: none;
+  backdrop-filter: none;
+  background: none;
+  gap: 4px;
+}
+.fhCenter > button:nth-child(2) {
+  margin-right: 10px;
+}
+.fhCenter > button:nth-child(2):after {
+  content: "";
+  position: absolute;
+  right: -8px;
+  height: 26px;
+  width: 1px;
+  background: #bddffd42;
+}
+.fhRunning.current {
+  background: #c9edff20;
+}
+.fhRunning.minimized:after {
+  width: 7px;
+  background: #d9ecf980;
+}
+.fhShade {
+  z-index: 2;
+}
+.fhPanel,
+.fhBlocked {
+  z-index: 3;
+}
+.fwStage {
+  position: absolute;
+  inset: 58px 10px 69px;
+  z-index: 1;
+  pointer-events: none;
+}
+.fw {
+  position: absolute;
+  pointer-events: auto;
+  background: #0b111c;
+  border: 1px solid #bfeeff52;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow:
+    0 15px 38px #010a1c75,
+    0 2px 6px #04152a4a;
+}
+.fw:focus-within {
+  border-color: #85edddbf;
+}
+.fwHead {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 0 4px 0 8px;
+  height: 34px;
+  background: #11253b;
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+  --sz: 18px;
+}
+.fwHead > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #eff8ff;
+  font-size: 12px;
+  margin: 0 4px;
+}
+.fwHead button {
+  min-height: 24px;
+  height: 24px;
+  width: 24px;
+  padding: 3px;
+  border-radius: 6px;
+}
+.fwHead button:last-child:hover:not(:disabled) {
+  background: #ce384f;
+}
+.fwHead button svg {
+  width: 14px;
+  height: 14px;
+}
+.fwBody {
+  position: absolute;
+  inset: 34px 0 0;
+  background: #05080c;
+}
+.fwBody canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  touch-action: none;
+  outline: none;
+}
+.fwHandle {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  bottom: 0;
+  right: 0;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(
+    -45deg,
+    #020d1f 34%,
+    #adc9ee 36%,
+    #adc9ee 40%,
+    #020d1f 43%,
+    #adc9ee 49%,
+    transparent 51%
+  );
+}
+.fwMessage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 10px;
+  font-size: 13px;
+  overflow: auto;
+  text-align: center;
+  overflow-wrap: anywhere;
+  background: #0c192a;
+}
+.fwMessage small {
+  max-width: 100%;
+  user-select: text;
+}
+.fwMessage button {
+  background: #204464;
+}
+.forgeHelp {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+@media (max-height: 625px) {
+  .fhShort {
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+  }
+  .fhShort button {
+    padding-top: 4px;
+  }
+}
+@media (max-height: 485px) {
+  .fhShort {
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .fhCenter button {
+    width: 39px;
+    --sz: 28px;
+  }
+  .fhCenter {
+    max-width: calc(100vw - 320px);
+  }
+}
