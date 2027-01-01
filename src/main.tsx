@@ -56,6 +56,7 @@ import { Health, Recovery, MapView } from "./DeviceLab";
 import { Workspace, Lab, Transfer } from "./Workspace";
 import { Academy, Plugins, Suggestions } from "./Academy";
 import "./refresh.css";
+import { batteryPercent } from "./desktopOptions";
 import { useDesktop } from "./AndroidDesktop";
 type Device = { id: string; name: string; mode: string; state: string };
 const icons = [
@@ -170,7 +171,29 @@ function App() {
     adb = device?.state === "device",
     fb = device?.mode === "fastboot",
     mode = device?.mode || "adb";
-  const run = (args: string[], out?: string) => query(mode, sn, args, out);
+  // A new identity is required even when the same serial reconnects later.
+  const connection = React.useMemo(
+    () => ({ files: 0, apps: 0 }),
+    [selected, device?.state],
+  );
+  const liveConnection = React.useRef(connection);
+  const currentDevice = () => liveConnection.current === connection;
+  React.useLayoutEffect(() => {
+    liveConnection.current = connection;
+    setFiles([]);
+    setApps([]);
+    path("/sdcard/Download");
+    search("");
+    setInfo({});
+    samples([]);
+  }, [connection]);
+  const run = (args: string[], out?: string) => {
+    if (!currentDevice())
+      return Promise.reject(
+        t("Perangkat berubah. Coba lagi.", "Device changed. Try again."),
+      );
+    return query(mode, sn, args, out);
+  };
   async function task(fn: () => Promise<string | void>) {
     msg("…");
     try {
@@ -271,11 +294,6 @@ function App() {
   }, []);
   useEffect(() => {
     let live = true;
-    setInfo({});
-    setFiles([]);
-    setApps([]);
-    samples([]);
-    search("");
     if (device)
       record(device.name === sn ? "Android" : device.name, mode, device.state);
     if (fb)
@@ -340,14 +358,18 @@ function App() {
         if (!live) return;
         const num = (key: string) =>
           Number(r.match(new RegExp(key + ":\\s*(\\d+)"))?.[1]);
-        const ram = Math.round(
-          100 * (1 - num("MemAvailable") / num("MemTotal")),
-        );
+        const total = num("MemTotal"),
+          free = num("MemAvailable");
+        const ram =
+          total > 0 && free >= 0 && free <= total
+            ? Math.round(100 * (1 - free / total))
+            : NaN;
+        const temp = Number(r.match(/^\s*temperature:\s*(-?\d+)/m)?.[1]);
         setInfo((i) => ({
           ...i,
-          battery: String(num("level")),
-          temperature: String(num("temperature") / 10),
-          ram: String(ram),
+          battery: batteryPercent(r),
+          temperature: Number.isFinite(temp) ? String(temp / 10) : "",
+          ram: Number.isFinite(ram) ? String(ram) : "",
           storage: r.match(/(\d+)%\s+\/data/)?.[1] || "",
         }));
         if (isFinite(ram)) samples((a) => [...a.slice(-39), ram]);
@@ -472,14 +494,21 @@ function App() {
   const safe = (s: string) =>
     /^\/sdcard(?:\/[\w .-]+)*\/?$/.test(s) && !s.includes("..");
   async function browse(d = dir) {
+    if (!currentDevice() || !adb) return;
+    const request = ++connection.files;
     if (!safe(d)) throw "/sdcard/…";
     const out = await run(["shell", 'ls -1p "' + d + '"']);
+    if (!currentDevice() || request !== connection.files) return;
     path(d);
     setFiles(out.split(/\r?\n/).filter(Boolean));
   }
   async function packages() {
+    if (!currentDevice() || !adb) return;
+    const request = ++connection.apps;
+    const output = await run(["shell", "pm", "list", "packages", "-3"]);
+    if (!currentDevice() || request !== connection.apps) return;
     setApps(
-      (await run(["shell", "pm", "list", "packages", "-3"]))
+      output
         .split(/\r?\n/)
         .map((s) => s.replace("package:", ""))
         .filter((s) => /^[\w.]+$/.test(s))
@@ -772,7 +801,12 @@ function App() {
                     <small>{k}</small>
                     <h2>{v && v !== "NaN" ? v + String(u) : "—"}</h2>
                     <div className="track">
-                      <div style={{ width: (Number(v) || 0) + "%" }} />
+                      <div
+                        style={{
+                          width:
+                            Math.min(100, Math.max(0, Number(v) || 0)) + "%",
+                        }}
+                      />
                     </div>
                   </section>
                 ))}
@@ -855,6 +889,7 @@ function App() {
                   className="fill"
                   value={dir}
                   onChange={(e) => {
+                    connection.files++;
                     path(e.target.value);
                     setFiles([]);
                   }}
@@ -866,7 +901,10 @@ function App() {
                   disabled={!adb}
                   onClick={() =>
                     task(() =>
-                      browse(dir.replace(/\/[^/]+\/?$/, "") || "/sdcard"),
+                      browse(
+                        dir.replace(/\/+$/, "").replace(/\/[^/]+$/, "") ||
+                          "/sdcard",
+                      ),
                     )
                   }
                 >
@@ -935,7 +973,9 @@ function App() {
                 </button>
               </div>
               {apps
-                .filter((a) => a.includes(filter))
+                .filter((a) =>
+                  a.toLowerCase().includes(filter.trim().toLowerCase()),
+                )
                 .map((a) => (
                   <section key={a}>
                     <p>{a}</p>

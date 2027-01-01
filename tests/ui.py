@@ -17,7 +17,7 @@ with sync_playwright() as p:
  if(c==='inspect_local')return {path:x.path,sha:'a'.repeat(64),size:200,kind:'Android boot',entries:[],text:'',hex:'00'}
  if(c==='official_release')return JSON.parse(localStorage.mockRelease||'null');
  if(c==='official_package')return {version:x.requested,size:1048576,sha256:'a'.repeat(64)};
- if(c==='upgrade')return {newer:true,manifest:{version:'0.5.4',size:1048576,sha256:'a'.repeat(64)}};
+ if(c==='upgrade')return {newer:true,manifest:{version:'0.5.5',size:1048576,sha256:'a'.repeat(64)}};
  if(c==='driver_action'){
   if(x.action==='scan')return [{name:'Infinix',id:'TEST',code:28,signed:false}];
   if(x.action==='updates')return [{title:'USB test',id:'GUID',size:1024,accepted:true}];
@@ -195,7 +195,7 @@ with sync_playwright() as p:
  click("Nanti")
  page.wait_for_selector("header .newRelease")
  assert not page.evaluate("calls.some(([c,x])=>c==='upgrade'&&x.expected)")
- assert '0.5.4' in page.locator("header .newRelease").inner_text()
+ assert '0.5.5' in page.locator("header .newRelease").inner_text()
  page.locator('aside button[title="Pembaruan"]').click()
  click('Reset')
  assert page.evaluate('!localStorage.forgeSource')
@@ -209,12 +209,12 @@ with sync_playwright() as p:
  click("Coba lagi")
  page.wait_for_selector('.scanError',state='detached')
  assert not page.locator("dialog[open]").count()
- page.evaluate("localStorage.mockRelease=JSON.stringify({version:'0.5.4-alpha',direct:false})")
+ page.evaluate("localStorage.mockRelease=JSON.stringify({version:'0.5.5-alpha',direct:false})")
  page.reload()
  click("Update sekarang")
  page.wait_for_function("calls.some(([c])=>c==='open_releases')")
  assert not page.evaluate("calls.some(([c])=>c==='official_package')")
- page.evaluate("localStorage.mockRelease=JSON.stringify({version:'0.5.4',direct:true})")
+ page.evaluate("localStorage.mockRelease=JSON.stringify({version:'0.5.5',direct:true})")
  page.reload()
  page.locator('dialog[open]').wait_for()
  page.keyboard.press("Escape")
@@ -227,7 +227,7 @@ with sync_playwright() as p:
  page.reload()
  page.evaluate("window.yes=true")
  click("Update sekarang")
- page.wait_for_function("calls.some(([c,x])=>c==='official_package'&&x.expected?.version==='0.5.4')")
+ page.wait_for_function("calls.some(([c,x])=>c==='official_package'&&x.expected?.version==='0.5.5')")
  page.evaluate("localStorage.forgeSource=JSON.stringify({auto:false})")
  page.reload()
  page.wait_for_function("calls.some(([c])=>c==='forge_ready')")

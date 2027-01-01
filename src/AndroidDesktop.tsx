@@ -106,6 +106,14 @@ function AppWindows({
   launch: (p: string) => void;
   controls: React.ReactNode;
 }) {
+  const input = useRef<HTMLInputElement>(null);
+  const focusAfterScan = useRef(false);
+  useEffect(() => {
+    if (!loading && focusAfterScan.current) {
+      input.current?.focus({ preventScroll: true });
+      focusAfterScan.current = false;
+    }
+  });
   const [items, set] = useState<string[]>([]),
     [q, type] = useState(""),
     [loading, wait] = useState(false),
@@ -115,6 +123,7 @@ function AppWindows({
     [only, filter] = useState(false);
   async function scan() {
     if (!serial || loading) return;
+    focusAfterScan.current = true;
     wait(true);
     fail("");
     type("");
@@ -191,6 +200,7 @@ function AppWindows({
             <label className="appFind">
               <Search />
               <input
+                ref={input}
                 aria-label="Filter apps"
                 placeholder={t(
                   "Cari TikTok atau nama paket…",
@@ -317,10 +327,11 @@ export function useDesktop({
   shot,
   tool,
 }: Props) {
-  const [home, showHome] = useState(false);
+  const [homeSerial, showHome] = useState("");
+  const home = !!serial && serial === homeSerial;
   useEffect(() => {
-    if (!active) showHome(false);
-  }, [active]);
+    if (!active || !tool || !home) showHome("");
+  }, [active, tool, home]);
   const [o, set] = useState(readSettings),
     [caps, detect] = useState(() => capabilities("")),
     [probing, check] = useState(false),
@@ -473,7 +484,8 @@ export function useDesktop({
       sessions([...open.current.values()]);
     }
   }
-  const activeAudio = running.some((s) => s.serial === serial && s.sound);
+  const visibleSessions = running.filter((s) => s.serial === serial);
+  const activeAudio = visibleSessions.some((s) => s.sound);
   const labels = {
     top: t("Selalu di atas", "Always on top"),
     sound: "Audio",
@@ -631,7 +643,7 @@ export function useDesktop({
         disabled={unavailable || probing}
         onClick={() => {
           fail(undefined);
-          showHome(true);
+          showHome(serial);
         }}
       >
         <PanelsTopLeft />
@@ -664,11 +676,11 @@ export function useDesktop({
           change={change}
           load={loadLaunchers}
           readPins={getPins}
-          running={running.filter((s) => s.serial === serial)}
+          running={visibleSessions}
           launch={launch}
           error={failure?.serial === serial ? failure.error : ""}
           dismiss={() => fail(undefined)}
-          exit={() => showHome(false)}
+          exit={() => showHome("")}
         />
       )}
       <section className="deskLaunch">
@@ -729,6 +741,7 @@ export function useDesktop({
         </div>
         <button
           className="openFloat"
+          disabled={!serial}
           aria-label={t("Jendela mengambang", "Floating windows")}
           onClick={() => {
             const panel = document.getElementById("floating-apps");
@@ -769,12 +782,12 @@ export function useDesktop({
           </small>
         </div>
       </section>
-      {running.length > 0 && (
+      {visibleSessions.length > 0 && (
         <section className="deskLive">
           <h3>
-            {t("Sesi scrcpy", "scrcpy sessions")} · {running.length}
+            {t("Sesi scrcpy", "scrcpy sessions")} · {visibleSessions.length}
           </h3>
-          {running.map((s) => (
+          {visibleSessions.map((s) => (
             <div className="row wrap" key={s.id}>
               <span className="deskDot ok" />
               <strong className="fill">{appName(s.label) || s.label}</strong>

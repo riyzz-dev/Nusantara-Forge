@@ -9,6 +9,7 @@ import {
   floatingSize,
   appName,
   appLabels,
+  batteryPercent,
 } from "../src/desktopOptions.ts";
 
 const old = capabilities("scrcpy 2.4 --fullscreen --no-audio --video-bit-rate");
@@ -195,3 +196,10 @@ assert.equal(labels.get("com.android.settings"), "Setelan");
 assert.ok(capabilities("--list-apps --fullscreen --no-audio").listApps);
 assert.equal(old.listApps, false);
 console.log("PASS launcher labels and installed package filtering");
+
+assert.equal(batteryPercent("level: 1\r\nscale: 2"), "50");
+assert.equal(batteryPercent("level: 0"), "0");
+assert.equal(batteryPercent("level: 50\nscale: 0"), "");
+assert.equal(batteryPercent("level: 134\nscale: 100"), "");
+assert.equal(batteryPercent("unavailable"), "");
+console.log("PASS battery scale, zero charge and unavailable readings");

@@ -177,6 +177,14 @@ export function command(
   return args;
 }
 
+export function batteryPercent(output: string) {
+  const level = Number(output.match(/^\s*level:\s*(-?\d+)/m)?.[1]);
+  const scale = Number(output.match(/^\s*scale:\s*(-?\d+)/m)?.[1] ?? 100);
+  return level >= 0 && scale > 0 && level <= scale
+    ? String(Math.round((level * 100) / scale))
+    : "";
+}
+
 export function packages(raw: string, launcher: boolean) {
   const ids = raw
     .split(/\r?\n/)

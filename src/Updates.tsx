@@ -198,7 +198,9 @@ export function useUpdates(t: Translate, openUpdates: () => void) {
           t("Tidak ada versi yang lebih baru.", "No newer version available."),
         );
     } catch (e) {
+      announce(null);
       available(null);
+      showPrompt(false);
       msg(String(e));
     } finally {
       work("");

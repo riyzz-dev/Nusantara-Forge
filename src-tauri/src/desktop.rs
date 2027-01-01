@@ -2,7 +2,7 @@
 use std::sync::Mutex;
 use windows_sys::Win32::{
     Foundation::{HWND, LPARAM, RECT},
-    Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST},
+    Graphics::Gdi::{GetMonitorInfoW, MonitorFromRect, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST},
     UI::WindowsAndMessaging::{
         EnumWindows, GetClientRect, GetWindowRect, GetWindowThreadProcessId, IsIconic,
         SetForegroundWindow, GetWindowLongW, IsWindowVisible, IsZoomed, SetWindowPos, ShowWindowAsync,
@@ -109,6 +109,32 @@ fn cell(area: RECT, scale: f64, index: u32, count: u32) -> Result<RECT, String> 
     Ok(RECT {left: x + gap, top: y + gap, right: x + w - gap, bottom: y + h - gap})
 }
 
+fn visible_area(area: RECT, work: RECT) -> Result<RECT, String> {
+    let view = RECT {
+        left: area.left.max(work.left),
+        top: area.top.max(work.top),
+        right: area.right.min(work.right),
+        bottom: area.bottom.min(work.bottom),
+    };
+    if view.left >= view.right || view.top >= view.bottom {
+        return Err("Desktop outside work area".into());
+    }
+    Ok(view)
+}
+
+// Limit both axes. A wide video is usually constrained by the column width,
+// so shrinking only the height made Mini and Large look identical.
+fn scaled_slot(mut slot: RECT, size: u32) -> RECT {
+    let inset = |span: i32| span * (100 - size as i32) / 200;
+    let dx = inset(slot.right - slot.left);
+    let dy = inset(slot.bottom - slot.top);
+    slot.left += dx;
+    slot.right -= dx;
+    slot.top += dy;
+    slot.bottom -= dy;
+    slot
+}
+
 #[tauri::command]
 pub fn desktop_tile(window: tauri::WebviewWindow, serial: String, label: String,
     index: u32, count: u32, size: u32) -> Result<(), String> {
@@ -120,10 +146,19 @@ pub fn desktop_tile(window: tauri::WebviewWindow, serial: String, label: String,
     }
     let area = RECT {left: pos.x, top: pos.y, right: pos.x + dim.width as i32,
         bottom: pos.y + dim.height as i32};
-    let mut slot = cell(area, scale, index, count)?;
-    let margin = ((slot.bottom - slot.top) * (100 - size as i32)) / 200;
-    slot.top += margin;
-    slot.bottom -= margin;
+    // The Windows work area excludes the taskbar. Use the monitor hosting
+    // Forge, even if the phone window was previously on another display.
+    let work = unsafe {
+        let mut monitor: MONITORINFO = std::mem::zeroed();
+        monitor.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+        let handle = MonitorFromRect(&area, MONITOR_DEFAULTTONEAREST);
+        if GetMonitorInfoW(handle, &mut monitor) == 0 {
+            return Err("Work area unavailable".into());
+        }
+        monitor.rcWork
+    };
+    let view = visible_area(area, work)?;
+    let slot = scaled_slot(cell(view, scale, index, count)?, size);
     place(serial, label, "tile", Some(slot))
 }
 
@@ -231,6 +266,36 @@ mod tests {
             assert!(cell(pane,scale,0,13).is_err());
         }
     }
+    #[test]
+    fn tiles_fit_the_visible_part_of_an_offset_desktop() {
+        let work = RECT { left: -1366, top: 0, right: 0, bottom: 728 };
+        let area = RECT { left: -1510, top: -120, right: -110, bottom: 875 };
+        let view = visible_area(area, work).unwrap();
+        assert_eq!((view.left,view.top,view.right,view.bottom),(-1366,0,-110,728));
+        for i in 0..2 {
+            let slot = cell(view, 1.25, i, 2).unwrap();
+            let (x,y,w,h) = bounds(slot, (16,39), (720,1280), "tile").unwrap();
+            assert!(x >= work.left && x+w <= area.right && y >= work.top && y+h <= work.bottom);
+        }
+        let outside = RECT { left: 50, top: 0, right: 500, bottom: 400 };
+        assert!(visible_area(outside, work).is_err());
+    }
+
+    #[test]
+    fn compact_sizes_work_for_wide_and_tall_apps() {
+        let area = RECT { left: 0, top: 0, right: 1080, bottom: 680 };
+        let slot = cell(area, 1.0, 0, 2).unwrap();
+        for video in [(1280,720), (720,1280)] {
+            let mut previous = (0,0);
+            for size in [55,70,85,100] {
+                let (x,y,w,h) = bounds(scaled_slot(slot,size), (16,39), video, "tile").unwrap();
+                assert!(w > previous.0 && h > previous.1);
+                assert!(x>=slot.left && y>=slot.top && x+w<=slot.right && y+h<=slot.bottom);
+                previous = (w,h);
+            }
+        }
+    }
+
     #[test]
     fn window_controls_require_live_session() {
         assert!(desktop_window("missing".into(),"Mirror".into(),"pin".into()).is_err());

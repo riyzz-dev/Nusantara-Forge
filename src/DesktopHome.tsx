@@ -55,6 +55,7 @@ import {
   type Options,
   appName,
   appLabels,
+  batteryPercent,
   packageId,
 } from "./desktopOptions";
 import "./home.css";
@@ -196,6 +197,10 @@ export function DesktopHome({
   const sessions = useRef(running);
   sessions.current = running;
   const next = useRef(new Set<string>());
+  const [manual, arrangeNow] = useState(0);
+  const request = useRef(false);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
   const blocked = o.viewOnly || !caps.apps || !caps.virtual;
   const available = running.filter((s) => packageId.test(s.label));
   const key = available.map((s) => s.id).join("|");
@@ -204,7 +209,19 @@ export function DesktopHome({
       names.get(p) || appName(p) || icon(p)?.[1] || p.split(".").at(-1) || p
     );
   }
-  const list = apps.slice().sort((a, b) => title(a).localeCompare(title(b)));
+  const list = React.useMemo(
+    () =>
+      apps
+        .slice()
+        .sort(
+          (a, b) =>
+            title(a).localeCompare(title(b), undefined, {
+              numeric: true,
+              sensitivity: "base",
+            }) || a.localeCompare(b),
+        ),
+    [apps, names],
+  );
   const shortlist = [
     ...pins.filter((p) => apps.includes(p)),
     ...list
@@ -290,34 +307,47 @@ export function DesktopHome({
     };
   }, []);
   useEffect(() => {
-    if (!available.some((s) => next.current.has(s.label))) return;
+    // Cancel delayed placements when a panel parks the windows, the session
+    // set changes, or the desktop closes. A manual request supersedes auto-fit.
+    if (panel || !available.length) return;
+    const explicit = request.current;
+    if (!explicit && !available.some((s) => next.current.has(s.label))) return;
     const items = available.slice();
     const done = new Set<string>();
     let stopped = false,
       timer: number;
     async function arrange(attempt: number) {
       try {
-        await tile(items, Number(o.appSize), done);
+        await tile(
+          items,
+          o.appLayout === "inherit" ? 100 : Number(o.appSize),
+          done,
+        );
+        if (!stopped) request.current = false;
         if (!stopped) items.forEach((s) => next.current.delete(s.label));
       } catch {
         if (stopped) return;
         if (attempt < 13)
           timer = window.setTimeout(() => arrange(attempt + 1), 450);
         else {
+          request.current = false;
           items.forEach((s) => next.current.delete(s.label));
           notify();
         }
       }
     }
-    timer = window.setTimeout(() => arrange(0), 500);
+    timer = window.setTimeout(() => arrange(0), explicit ? 300 : 500);
     return () => {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [key]);
+  }, [key, manual, !!panel, o.appSize, o.appLayout]);
   useEffect(() => {
     let live = true;
     wait(true);
+    setApps([]);
+    setNames(new Map());
+    all(false);
     warn("");
     load(serial)
       .then(({ list, fallback }) => {
@@ -355,14 +385,8 @@ export function DesktopHome({
       pending = true;
       try {
         const s = await device(serial, "adb", ["shell", "dumpsys", "battery"]);
-        const level = Number(s.match(/\blevel:\s*(\d+)/)?.[1]),
-          scale = Number(s.match(/\bscale:\s*(\d+)/)?.[1] || 100);
-        if (live)
-          power(
-            level >= 0 && level <= scale && scale > 0
-              ? Math.round((level * 100) / scale) + "%"
-              : "",
-          );
+        const value = batteryPercent(s);
+        if (live) power(value ? value + "%" : "");
       } catch {
         if (live) power("");
       } finally {
@@ -389,9 +413,18 @@ export function DesktopHome({
     items.forEach((s) => control(s, "park").catch(() => {}));
     return () => items.forEach((s) => control(s, "reveal").catch(() => {}));
   }, [!!panel]);
-  useEffect(() => {
+  React.useLayoutEffect(() => {
     if (panel === "apps") search.current?.focus();
+    else if (!panel) {
+      type("");
+      // Removing the focused field can leave focus on document.body, outside
+      // the dialog. Keep the next Ctrl+K and Escape inside Android Desktop.
+      searchButton.current?.focus({ preventScroll: true });
+    }
   }, [panel]);
+  React.useLayoutEffect(() => {
+    if (grid.current) grid.current.scrollTop = 0;
+  }, [query]);
   function media(key: string) {
     device(serial, "adb", [
       "shell",
@@ -457,7 +490,11 @@ export function DesktopHome({
           <span />
           {model}
         </span>
-        <button className="fhSearch" onClick={() => toggle("apps")}>
+        <button
+          ref={searchButton}
+          className="fhSearch"
+          onClick={() => toggle("apps")}
+        >
           <Search />
           {t("Cari aplikasi", "Search apps")}
           <kbd>Ctrl K</kbd>
@@ -526,7 +563,23 @@ export function DesktopHome({
               value={query}
               onChange={(e) => type(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && rows.length && !blocked) open(rows[0]);
+                if (
+                  e.key !== "Enter" ||
+                  !query.trim() ||
+                  e.nativeEvent.isComposing ||
+                  blocked ||
+                  loading
+                )
+                  return;
+                e.preventDefault();
+                e.stopPropagation();
+                const term = query.trim().toLowerCase();
+                const exact = rows.filter(
+                  (p) =>
+                    p.toLowerCase() === term || title(p).toLowerCase() === term,
+                );
+                if (rows.length === 1) open(rows[0]);
+                else if (exact.length === 1) open(exact[0]);
               }}
             />
           </label>
@@ -548,7 +601,7 @@ export function DesktopHome({
                 : t("Tidak ada aplikasi yang cocok.", "No matching apps.")}
             </p>
           )}
-          <div className="fhGrid">
+          <div className="fhGrid" ref={grid}>
             {rows.map((p) => (
               <div key={p}>
                 <button
@@ -769,9 +822,9 @@ export function DesktopHome({
             disabled={!available.length}
             onClick={() => {
               show("");
-              const items = available;
-              items.forEach((s) => action(s, "restore"));
-              window.setTimeout(() => tile(items, 100).catch(notify), 300);
+              request.current = true;
+              available.forEach((s) => action(s, "restore"));
+              arrangeNow((i) => i + 1);
             }}
           >
             <Columns3 />
@@ -781,6 +834,9 @@ export function DesktopHome({
             aria-label={t("Tampilkan desktop", "Show desktop")}
             disabled={!running.length}
             onClick={() => {
+              next.current.clear();
+              request.current = false;
+              arrangeNow((i) => i + 1);
               running.forEach((s) => action(s, "minimize"));
               show("");
             }}

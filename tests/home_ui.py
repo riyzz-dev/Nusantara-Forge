@@ -64,6 +64,7 @@ with sync_playwright() as p:
     click("Sematkan TikTok")
     assert page.evaluate('JSON.parse(localStorage.deskPins)[0]')=='com.zhiliaoapp.musically'
     box.press('Enter')
+    desk.locator(".fhDrawer").wait_for(state="detached")
     page.wait_for_function("jobs.length===1&&tiles.length===1")
     assert page.evaluate("jobs[0].args.includes('--start-app=com.zhiliaoapp.musically')&&tiles[0].size===70")
     desk.locator('.fhShort').get_by_text('Setelan').click()
@@ -81,7 +82,7 @@ with sync_playwright() as p:
     click("Fokus TikTok")
     assert page.evaluate("controls.at(-1).action==='focus' && controls.at(-1).label==='com.zhiliaoapp.musically'")
     click("Susun jendela")
-    page.wait_for_function("tiles.length===5&&tiles.at(-1).size===100")
+    page.wait_for_function("tiles.length===5&&tiles.at(-1).size===70")
     click("Jendela terbuka")
     assert desk.locator('.fhTask').count()==2
     page.keyboard.press("Escape")
