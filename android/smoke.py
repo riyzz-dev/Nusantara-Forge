@@ -6,7 +6,7 @@ def adb(*args):
 assert adb("shell","getprop","ro.kernel.qemu").strip()==b"1"
 remote="/data/local/tmp/forge-smoke.jar"
 cmd=["adb","-e","shell","-T","CLASSPATH="+remote,"app_process","/","id.riyzz.forge.ForgeDisplay"]
-adb("push",str(Path(__file__).with_name("forge.jar")),remote)
+subprocess.run(["adb","-e","shell","-T","umask 077; set -C; cat > "+remote+" && chmod 400 "+remote],input=Path(__file__).with_name("forge.jar").read_bytes(),timeout=20,check=True)
 try:
     adb("shell","chmod","400",remote)
     catalog=subprocess.check_output([*cmd,"catalog"],timeout=40)

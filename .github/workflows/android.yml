@@ -19,12 +19,21 @@ jobs:
         run: |
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           sdkmanager --install "emulator" "system-images;android-35;google_apis;x86_64"
-          echo no | avdmanager create avd -n forge -k 'system-images;android-35;google_apis;x86_64'
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force -p "$ANDROID_AVD_HOME/forge.avd" -n forge -k 'system-images;android-35;google_apis;x86_64'
+          if [[ ! -f "$ANDROID_AVD_HOME/forge.ini" ]]; then
+            echo "path=$ANDROID_AVD_HOME/forge.avd" >"$ANDROID_AVD_HOME/forge.ini"
+            echo "target=android-35" >>"$ANDROID_AVD_HOME/forge.ini"
+          fi
+          emulator -list-avds
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           emulator -avd forge -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim >/tmp/forge-emulator.log 2>&1 &
+          pid=$!
           trap 'adb -e emu kill || true' EXIT
           for i in {1..90}; do
-            if ! kill -0 $!; then tail -40 /tmp/forge-emulator.log; exit 1; fi
+            if ! kill -0 "$pid"; then tail -40 /tmp/forge-emulator.log; exit 1; fi
             if [[ "$(adb -e shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]]; then break; fi
             sleep 3
           done
