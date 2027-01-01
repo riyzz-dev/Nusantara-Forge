@@ -1,4 +1,5 @@
-(() => {
+
+function simulateForgeDisplay() {
   const previous = window.__TAURI_INTERNALS__.invoke;
   window.forgeJobs = [];
   window.inputs = [];
@@ -39,4 +40,5 @@
     }
     return previous(c, x);
   };
-})();
+}
+simulateForgeDisplay();

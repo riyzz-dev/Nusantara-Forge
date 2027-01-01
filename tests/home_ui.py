@@ -80,6 +80,13 @@ with sync_playwright() as p:
         assert after[key]>before[key],(selector,before,after)
     click("Maksimalkan")
     assert desk.locator(".fw").bounding_box()["width"]==780
+    canvas=desk.locator(".fw canvas")
+    taps=page.evaluate("inputs.filter(x=>x.startsWith('tap ')).length")
+    canvas.click(position={"x":12,"y":88})
+    canvas.click(button="right")
+    page.mouse.wheel(0,250)
+    page.wait_for_function("inputs.some(x=>x.startsWith('swipe ')) && inputs.includes('key 4')")
+    assert page.evaluate("inputs.filter(x=>x.startsWith('tap ')).length")==taps
     click("Pulihkan")
     desk.locator('.fhShort').get_by_text('Setelan').click()
     page.wait_for_function("forgeJobs.length===2 && !document.querySelector('.fwMessage')")
@@ -99,6 +106,9 @@ with sync_playwright() as p:
     assert desk.locator(".fw:visible").count()==1
     click("Susun jendela")
     assert desk.locator(".fw:visible").count()==2
+    page.set_viewport_size({"width":1366,"height":728})
+    click("Susun jendela")
+    assert desk.locator(".fw").evaluate_all("els=>els.every(e=>{const r=e.getBoundingClientRect();return r.y>=58 && r.bottom<innerHeight-60 && r.x>=0 && r.right<=innerWidth})")
     click("Jendela terbuka")
     assert desk.locator('.fhTask').count()==2
     page.keyboard.press("Escape")
