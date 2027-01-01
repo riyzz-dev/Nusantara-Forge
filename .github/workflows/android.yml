@@ -8,6 +8,10 @@ permissions:
   contents: read
 jobs:
   emulator:
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36, 37]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -15,17 +19,17 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 android/build.py
-      - name: Prepare an isolated Android 15 emulator
+      - name: Prepare an isolated Android API ${{ matrix.api }} emulator
         run: |
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-          sdkmanager --install "emulator" "system-images;android-35;google_apis;x86_64"
+          sdkmanager --install "emulator" "system-images;android-${{ matrix.api }};google_apis;x86_64"
           export ANDROID_USER_HOME="$HOME/.android"
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
-          echo no | avdmanager create avd --force -p "$ANDROID_AVD_HOME/forge.avd" -n forge -k 'system-images;android-35;google_apis;x86_64'
+          echo no | avdmanager create avd --force -p "$ANDROID_AVD_HOME/forge.avd" -n forge -k 'system-images;android-${{ matrix.api }};google_apis;x86_64'
           if [[ ! -f "$ANDROID_AVD_HOME/forge.ini" ]]; then
             echo "path=$ANDROID_AVD_HOME/forge.avd" >"$ANDROID_AVD_HOME/forge.ini"
-            echo "target=android-35" >>"$ANDROID_AVD_HOME/forge.ini"
+            echo "target=android-${{ matrix.api }}" >>"$ANDROID_AVD_HOME/forge.ini"
           fi
           emulator -list-avds
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
@@ -39,4 +43,7 @@ jobs:
           done
           adb -e shell input keyevent KEYCODE_WAKEUP
           sleep 5
-          timeout 120 python3 -u android/smoke.py
+          if ! timeout 120 python3 -u android/smoke.py; then
+            adb -e logcat -b crash -d -t 100
+            exit 1
+          fi
