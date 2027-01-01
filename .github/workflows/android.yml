@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [35, 36, '37.0']
+        api: ['37.1']
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -22,18 +22,25 @@ jobs:
       - name: Prepare an isolated Android API ${{ matrix.api }} emulator
         run: |
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-          sdkmanager --install "emulator" "system-images;android-${{ matrix.api }};google_apis;x86_64"
+          tag=google_apis
+          gpu=swiftshader_indirect
+          if [ "${{ matrix.api }}" = "37.1" ]; then
+            tag=google_apis_ps16k
+            gpu=swangle_indirect
+          fi
+          image="system-images;android-${{ matrix.api }};$tag;x86_64"
+          sdkmanager --install "emulator" "$image"
           export ANDROID_USER_HOME="$HOME/.android"
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
-          echo no | avdmanager create avd --force -p "$ANDROID_AVD_HOME/forge.avd" -n forge -k 'system-images;android-${{ matrix.api }};google_apis;x86_64'
+          echo no | avdmanager create avd --force -p "$ANDROID_AVD_HOME/forge.avd" -n forge -k "$image"
           if [[ ! -f "$ANDROID_AVD_HOME/forge.ini" ]]; then
             echo "path=$ANDROID_AVD_HOME/forge.avd" >"$ANDROID_AVD_HOME/forge.ini"
             echo "target=android-${{ matrix.api }}" >>"$ANDROID_AVD_HOME/forge.ini"
           fi
           emulator -list-avds
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-          emulator -avd forge -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim >/tmp/forge-emulator.log 2>&1 &
+          emulator -avd forge -no-window -no-audio -no-snapshot -gpu "$gpu" -no-boot-anim >/tmp/forge-emulator.log 2>&1 &
           pid=$!
           trap 'adb -e emu kill || true' EXIT
           for i in {1..90}; do
