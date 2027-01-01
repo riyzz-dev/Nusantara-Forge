@@ -679,3 +679,16 @@ dialog.fh {
     max-width: calc(100vw - 320px);
   }
 }
+.fwMessage code,
+.fwMessage details {
+  max-width: 100%;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.fwMessage code {
+  color: #92e8da;
+}
+.fwMessage summary {
+  cursor: pointer;
+}

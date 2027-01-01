@@ -23,13 +23,8 @@ fn adb(path:&Path,serial:&str)->Command {
     cmd.creation_flags(0x08000000).args(["-s",serial]).stdin(Stdio::null());
     cmd
 }
-fn timed(mut command: Command, input:Option<&'static [u8]>, secs:u64) -> Result<Vec<u8>,String> {
-    if input.is_some(){command.stdin(Stdio::piped());}
+fn timed(mut command: Command, secs:u64) -> Result<Vec<u8>,String> {
     let mut child=command.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(err)?;
-    if let Some(data)=input{
-        let mut pipe=child.stdin.take().unwrap();
-        thread::spawn(move||{let _=pipe.write_all(data);});
-    }
     let pipe=child.stdout.take().unwrap();
     let out=thread::spawn(move||{
         let mut data=Vec::new();
@@ -49,21 +44,46 @@ fn timed(mut command: Command, input:Option<&'static [u8]>, secs:u64) -> Result<
         thread::sleep(Duration::from_millis(35));
     }
 }
-struct Bridge {path:PathBuf,serial:String,remote:String}
+// Always use ADB's file transfer protocol for the binary, including on Windows.
+// Do not load the JAR until Android returns the exact bytes embedded in this EXE.
+struct Upload(PathBuf);
+impl Drop for Upload {
+    fn drop(&mut self) { let _ = std::fs::remove_file(&self.0); }
+}
+fn verify_helper(bytes:&[u8])->Result<(), String> {
+    if bytes != HELPER { return Err("FD/transfer".into()); }
+    Ok(())
+}
+struct Bridge {path:PathBuf,serial:String,dir:String,remote:String}
 impl Bridge {
     fn new(app:&AppHandle,serial:String)->Result<Self,String>{
         if serial.is_empty() || serial.len()>256 || serial.chars().any(|c|c.is_control()||c.is_whitespace()){
             return Err("Invalid device".into());
         }
         let path=tool(app,"adb")?;
-        let remote=format!("/data/local/tmp/forge-{}-{}-{}.jar",std::process::id(),
+        let name=format!("forge-{}-{}-{}",std::process::id(),
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(err)?.as_nanos(),
             COUNTER.fetch_add(1,Ordering::Relaxed));
-        let this=Self{path,serial,remote};
-        let mut install=adb(&this.path,&this.serial);
-        // The path consists only of fixed text and locally generated decimal numbers.
-        install.args(["shell","-T",&format!("umask 077; set -C; cat > {0} && chmod 400 {0}",this.remote)]);
-        timed(install,Some(HELPER),15)?;
+        let local=std::env::temp_dir().join(format!("{name}.jar"));
+        let mut file=std::fs::OpenOptions::new().write(true).create_new(true).open(&local).map_err(err)?;
+        let upload=Upload(local);
+        let write=file.write_all(HELPER);
+        drop(file);
+        write.map_err(err)?;
+
+        // Only generated names appear in remote commands. Never reuse an existing directory.
+        let dir=format!("/data/local/tmp/{name}");
+        let remote=format!("{dir}/forge.jar");
+        let mut mkdir=adb(&path,&serial);
+        mkdir.args(["shell","mkdir","-m","700",&dir]);
+        timed(mkdir,6)?;
+        let this=Self{path,serial,dir,remote};
+        let mut push=adb(&this.path,&this.serial);
+        push.arg("push").arg(&upload.0).arg(&this.remote);
+        timed(push,15)?;
+        let mut verify=adb(&this.path,&this.serial);
+        verify.args(["shell","-T",&format!("chmod 400 {0} && cat {0}",this.remote)]);
+        verify_helper(&timed(verify,8)?)?;
         Ok(this)
     }
     fn start(&self)->Command{
@@ -75,8 +95,8 @@ impl Bridge {
 impl Drop for Bridge {
     fn drop(&mut self) {
         let mut remove=adb(&self.path,&self.serial);
-        remove.args(["shell","rm","-f",&self.remote]);
-        let _=timed(remove,None,4);
+        remove.args(["shell",&format!("rm -f {} && rmdir {}",self.remote,self.dir)]);
+        let _=timed(remove,4);
     }
 }
 
@@ -87,7 +107,7 @@ pub async fn forge_catalog(app:AppHandle,serial:String)->Result<String,String>{
         let bridge=Bridge::new(&app,serial)?;
         let mut cmd=bridge.start();
         cmd.arg("catalog");
-        String::from_utf8(timed(cmd,None,40)?).map_err(err)
+        String::from_utf8(timed(cmd,40)?).map_err(err)
     }).await.map_err(err)?
 }
 
@@ -197,6 +217,13 @@ pub fn forge_poll(token:String,controls:Vec<String>)->Result<tauri::ipc::Respons
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test] fn helper_integrity() {
+        assert!(verify_helper(HELPER).is_ok());
+        assert!(verify_helper(&HELPER[..HELPER.len()-1]).is_err());
+        let mut bad=HELPER.to_vec();
+        bad[2]^=1;
+        assert!(verify_helper(&bad).is_err());
+    }
     #[test] fn limited_input(){
         assert!(valid_package("com.android.settings"));
         for p in ["abc", "x.y; id","a..b","--help","a.b /"]{assert!(!valid_package(p));}

@@ -4,11 +4,15 @@ from pathlib import Path
 def adb(*args):
     return subprocess.check_output(["adb","-e",*args],timeout=30)
 assert adb("shell","getprop","ro.kernel.qemu").strip()==b"1"
-remote="/data/local/tmp/forge-smoke.jar"
+folder="/data/local/tmp/forge-smoke-"+str(os.getpid())
+remote=folder+"/forge.jar"
 cmd=["adb","-e","shell","-T","CLASSPATH="+remote,"app_process","/","id.riyzz.forge.ForgeDisplay"]
-subprocess.run(["adb","-e","shell","-T","umask 077; set -C; cat > "+remote+" && chmod 400 "+remote],input=Path(__file__).with_name("forge.jar").read_bytes(),timeout=20,check=True)
+jar=Path(__file__).with_name("forge.jar")
+adb("shell","mkdir","-m","700",folder)
 try:
-    adb("shell","chmod","400",remote)
+    adb("push",str(jar),remote)
+    assert adb("shell","-T",f"chmod 400 {remote} && cat {remote}")==jar.read_bytes()
+    print("PASS binary transfer and verification")
     catalog=subprocess.check_output([*cmd,"catalog"],timeout=40)
     apps=[json.loads(s) for s in catalog.splitlines() if s.startswith(b"{")]
     assert any(a["id"]=="com.android.settings" and a.get("icon") for a in apps),len(apps)
@@ -75,3 +79,4 @@ try:
         if p.poll() is None: p.kill()
 finally:
     adb("shell","rm","-f",remote)
+    adb("shell","rmdir",folder)

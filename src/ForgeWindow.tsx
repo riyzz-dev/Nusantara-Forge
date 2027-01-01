@@ -1,3 +1,4 @@
+import { displayFailure } from "./forgeErrors";
 import React, { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ArrowLeft, Minus, Square, Copy, X, RefreshCw } from "lucide-react";
@@ -44,6 +45,7 @@ export function ForgeWindow({
     box: Box;
   } | null>(null);
   const { screen, box } = app;
+  const failure = error ? displayFailure(error, t) : null;
   hidden.current = app.min;
   function send(input: string) {
     if (!ready || hidden.current || error) return;
@@ -300,7 +302,14 @@ export function ForgeWindow({
                     "App could not be displayed",
                   )}
                 </strong>
-                <small>{error}</small>
+                <small>{failure?.message}</small>
+                <code>{failure?.code}</code>
+                {failure?.detail && (
+                  <details>
+                    <summary>{t("Detail teknis", "Technical details")}</summary>
+                    <small>{failure.detail}</small>
+                  </details>
+                )}
                 <button onClick={() => retry(revision + 1)}>
                   <RefreshCw />
                   {t("Coba lagi", "Retry")}

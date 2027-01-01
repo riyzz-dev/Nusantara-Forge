@@ -28,6 +28,35 @@ public final class ForgeDisplay {
         new BufferedOutputStream(new FileOutputStream(FileDescriptor.out)));
     private static volatile boolean active = true, paused = false;
     private static volatile long heartbeat = SystemClock.elapsedRealtime();
+    // app_process does not always run the normal Application startup sequence.
+    // Initialize only this helper's process-local region, before ActivityThread.
+    private static void bootstrapMemory() throws ReflectiveOperationException {
+        if (Build.VERSION.SDK_INT < 37) return;
+        Class<?> memory;
+        try {
+            memory = Class.forName("com.android.internal.os.ApplicationSharedMemory");
+        } catch (ClassNotFoundException absent) {
+            return;
+        }
+        try {
+            memory.getMethod("getInstance").invoke(null);
+        } catch (java.lang.reflect.InvocationTargetException failure) {
+            if (!(failure.getCause() instanceof IllegalStateException)) throw failure;
+            Object region = memory.getMethod("create").invoke(null);
+            memory.getMethod("setInstance", memory).invoke(null, region);
+        }
+    }
+
+    private static final PrintStream ERR = new PrintStream(new FileOutputStream(FileDescriptor.err), true);
+    private static void stage(String phase) {
+        ERR.println("FD/" + phase + " API " + Build.VERSION.SDK_INT);
+    }
+    private static void report(Throwable t) {
+        Throwable reason = t;
+        for (int i=0; i<8 && reason.getCause()!=null; i++) reason=reason.getCause();
+        ERR.println("FD/error " + reason);
+        t.printStackTrace(ERR);
+    }
     private static Context context() throws Exception {
         // app_process has no Activity. Obtain the Android system context for
         // the existing shell UID, then request services as com.android.shell.
@@ -36,7 +65,18 @@ public final class ForgeDisplay {
         Context system = (Context) at.getMethod("getSystemContext").invoke(thread);
         return system.createPackageContext("com.android.shell", 0);
     }
-    public static void main(String[] args) throws Exception {
+    public static void main(String[] args) {
+        try {
+            stage("boot");
+            bootstrapMemory();
+            stage("context");
+            start(args);
+        } catch (Throwable t) {
+            report(t);
+            System.exit(1);
+        }
+    }
+    private static void start(String[] args) throws Exception {
         if (Looper.getMainLooper() == null) Looper.prepareMainLooper();
         final Context ctx = context();
         Thread task = new Thread(() -> {
@@ -46,7 +86,7 @@ public final class ForgeDisplay {
                 else if (args.length == 4) stream(ctx, args);
                 else throw new IllegalArgumentException("Invalid request");
             } catch (Throwable e) {
-                e.printStackTrace(new PrintStream(new FileOutputStream(FileDescriptor.err)));
+                report(e);
                 code = 1;
             } finally {
                 System.exit(code);
@@ -130,7 +170,7 @@ public final class ForgeDisplay {
                 } catch (IllegalArgumentException ignored) { }
             }
         } catch (Exception e) {
-            e.printStackTrace(new PrintStream(new FileOutputStream(FileDescriptor.err)));
+            report(e);
         } finally { active=false; }
     }
     private static void stream(Context ctx, String[] args) throws Exception {
@@ -139,9 +179,11 @@ public final class ForgeDisplay {
         int w=Integer.parseInt(args[1]),h=Integer.parseInt(args[2]),dpi=Integer.parseInt(args[3]);
         if (!pkg.matches("[a-zA-Z0-9_]+(\\.[a-zA-Z0-9_]+)+")||
                 w<320||h<320||w>1920||h>1920||dpi<120||dpi>480) throw new IOException("Invalid screen");
+        stage("launcher");
         Intent app=ctx.getPackageManager().getLaunchIntentForPackage(pkg);
         if (app==null || app.getComponent()==null || !pkg.equals(app.getComponent().getPackageName()))
             throw new IOException("Launcher unavailable");
+        stage("display");
         DisplayManager dm=ctx.getSystemService(DisplayManager.class);
         ImageReader reader=ImageReader.newInstance(w,h,PixelFormat.RGBA_8888,3);
         VirtualDisplay screen=null;
@@ -153,8 +195,10 @@ public final class ForgeDisplay {
             if (screen==null) throw new IOException("Virtual display unavailable");
             final int id=screen.getDisplay().getDisplayId();
             if (id<=0) throw new IOException("Invalid virtual display");
+            stage("launch");
             run("/system/bin/am","start","--user","current","--display",Integer.toString(id),
                 "-a",Intent.ACTION_MAIN,"-c",Intent.CATEGORY_LAUNCHER,"-n",app.getComponent().flattenToString());
+            stage("stream");
             OUT.writeInt(0x4e464431);
             OUT.writeInt(id);
             OUT.flush();

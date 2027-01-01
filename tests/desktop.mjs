@@ -145,3 +145,25 @@ assert.equal(batteryPercent("level: 50\nscale: 0"), "");
 assert.equal(batteryPercent("level: 134\nscale: 100"), "");
 assert.equal(batteryPercent("unavailable"), "");
 console.log("PASS battery scale, zero charge and unavailable readings");
+
+import { displayFailure } from "../src/forgeErrors.ts";
+const id = (i, e) => i;
+const stopped = displayFailure(
+  "FD/boot API 37\nFD/context API 37\nAborted",
+  id,
+);
+assert.equal(stopped.code, "FD/context · API 37");
+assert.equal(stopped.detail, "Aborted");
+assert.ok(stopped.message.includes("dimulai"));
+assert.ok(
+  displayFailure("Aborted", id).message.includes("sebelum mengirim gambar"),
+);
+assert.ok(
+  displayFailure(
+    "FD/launch API 37\nFD/error java.lang.SecurityException: denied",
+    id,
+  ).message.includes("menolak"),
+);
+assert.ok(displayFailure("error: device offline", id).message.includes("ADB"));
+console.log("PASS Android startup, launch and transport diagnostics");
+assert.equal(displayFailure("FD/transfer", id).code, "FD/transfer");

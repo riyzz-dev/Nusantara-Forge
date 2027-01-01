@@ -2275,7 +2275,7 @@ dependencies = [
 
 [[package]]
 name = "nusantara-forge"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ed25519-dalek",
  "reqwest 0.12.28",

@@ -1,9 +1,15 @@
-# Nusantara Forge · 0.6.0 Alpha
+# Nusantara Forge · 0.6.1 Alpha
 Riyzz · Windows 10/11 x64 · Rust, Tauri 2, React dan TypeScript
 
 Toolkit Windows untuk ADB, Fastboot, pengelolaan perangkat dan Android Desktop dengan Forge Display lewat ADB. Flash Center masih eksperimental.
 
 [Build Windows](https://github.com/riyzz-dev/Nusantara-Forge/actions) · [Rilis](https://github.com/riyzz-dev/Nusantara-Forge/releases)
+
+## Update 0.6.1 Alpha
+
+Perbaikan untuk laporan **Aborted** di Android Desktop mencakup persiapan proses Android 17, pemeriksaan salinan komponen melalui ADB, dan kode kegagalan per tahap. Coba **Setelan** dulu, lalu **Jam**. Jika proses berhenti, cek **Detail teknis** di jendela aplikasi.
+
+[Checklist dan arti kode 0.6.1](UPDATE-0.6.1.md)
 
 ## Update 0.6.0 Alpha
 
@@ -59,7 +65,7 @@ Sumber teknis untuk pemelihara meliputi [Windows Configuration Manager](https://
 
 Sumber pembaruan GitHub yang dituju adalah `riyzz-dev/Nusantara-Forge`. Forge memeriksa nomor versi rilis publik saat dibuka. Pilih **Pembaruan → GitHub Releases** untuk membuka unduhan resmi. Pengaturan lama yang tersimpan tetap dipakai. Untuk kembali ke sumber bawaan, gunakan Reset. Untuk berhenti memeriksa saat startup, hapus centang cek otomatis lalu klik Simpan & cek.
 
-## Panduan 0.6.0 Alpha
+## Panduan 0.6.1 Alpha
 
 Kode Forge gratis dengan lisensi MIT. Versi ini untuk pengujian. Mulai dari Ringkasan dan Mirror. Uji koneksi sebelum mencoba operasi yang mengubah HP.
 
